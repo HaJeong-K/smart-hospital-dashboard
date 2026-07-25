@@ -1,11 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import {
     ArrowLeft,
     Save,
-    Undo2,
-    Redo2,
     Building2,
     Layers3,
     BedDouble,
@@ -86,8 +84,6 @@ function FloorEditor() {
     // (2026-07-22 피드백 — "전체 잡아서 드래그로 크기 늘리기").
     const [groupSelect, setGroupSelect] = useState(false);
 
-    const canvasRef = useRef(null);
-
     const roomCount = rooms.length;
 
     const sensorCount = useMemo(() => {
@@ -140,18 +136,6 @@ function FloorEditor() {
                 f.id === floorId ? { ...f, name: value } : f
             ),
         }));
-
-    };
-
-    const undo = () => {
-
-        canvasRef.current?.undo();
-
-    };
-
-    const redo = () => {
-
-        canvasRef.current?.redo();
 
     };
 
@@ -257,34 +241,10 @@ function FloorEditor() {
 
                     </div>
 
-                    <button
-
-                        className="toolbar-btn"
-
-                        onClick={undo}
-
-                    >
-
-                        <Undo2 size={18} />
-
-                        Undo
-
-                    </button>
-
-                    <button
-
-                        className="toolbar-btn"
-
-                        onClick={redo}
-
-                    >
-
-                        <Redo2 size={18} />
-
-                        Redo
-
-                    </button>
-
+                    {/* Undo/Redo는 캔버스 내부 툴바(EditorCanvas.jsx, Auto Fit 왼쪽 — 원래
+                        있던 자리)로 옮겼다. 헤더/툴바/캔버스 세 곳에 중복돼 있던 걸 정리하는
+                        과정에서 여기 있다가 캔버스 쪽이 더 원래 자리라 다시 옮김
+                        (2026-07-25 피드백). */}
                     <button
 
                         className="toolbar-btn primary"
@@ -342,6 +302,18 @@ function FloorEditor() {
 
                 setRooms={setRooms}
 
+                walls={walls}
+
+                setWalls={setWalls}
+
+                doors={doors}
+
+                setDoors={setDoors}
+
+                structures={structures}
+
+                setStructures={setStructures}
+
                 zoom={zoom}
 
                 setZoom={setZoom}
@@ -353,10 +325,6 @@ function FloorEditor() {
                 snap={snap}
 
                 setSnap={setSnap}
-
-                onUndo={undo}
-
-                onRedo={redo}
 
                 drawMode={drawMode}
 
@@ -383,8 +351,6 @@ function FloorEditor() {
                 />
 
                 <EditorCanvas
-
-                    ref={canvasRef}
 
                     background={background}
 

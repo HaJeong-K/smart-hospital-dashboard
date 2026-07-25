@@ -14,7 +14,12 @@ function RoomTooltip({ room, x, y, viewBox = DEFAULT_VIEW }) {
 
     const isPatientRoom = room.type === "patient";
     const occupied = isPatientRoom ? room.beds.filter((b) => b.patient).length : 0;
-    const zoneLines = room.zones?.filter((z) => z.status !== "normal") || [];
+    // "대표 상태"가 센서 없음이면, 알람 이벤트로만 바뀌는 개별 존 status(이 지정과 무관하게
+    // 옛 상태로 남아있을 수 있음)는 무시하고 항상 "센서 없음" 한 줄만 보여준다 — 아래
+    // else 분기가 room.status.room을 그대로 쓰므로 zoneLines를 비우기만 하면 된다
+    // (2026-07-25 피드백).
+    const roomUnmonitored = room.status.room === "unmonitored";
+    const zoneLines = roomUnmonitored ? [] : (room.zones?.filter((z) => z.status !== "normal") || []);
     const lineCount = Math.max(zoneLines.length, 1);
 
     // 헤더(제목+부제) 높이 + 패딩을 넉넉히 확보하고, 줄마다 실제 렌더링 높이(약 25px)를 반영해

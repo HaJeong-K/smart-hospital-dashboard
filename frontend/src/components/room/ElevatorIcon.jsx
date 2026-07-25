@@ -1,5 +1,4 @@
-const CANVAS_W = 1000;
-const CANVAS_H = 700;
+import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
 
 // room.type === "elevator"인 방 위에 겹쳐 그리는 엘리베이터 기호 — 실제 엘리베이터
 // 호출버튼/안내판과 동일하게 사각 테두리(칸) 안에 위/아래 삼각형을 넣는다. 테두리가

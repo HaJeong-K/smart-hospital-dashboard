@@ -1,4 +1,4 @@
-import { worstStatus, ALARM_TYPE_TO_STATUS, ROOM_TYPES } from "../data/floorsData";
+import { ROOM_TYPES } from "../data/floorsData";
 
 // hospital.floors 전체를 순회하며 {floor, room} 평탄화 배열로
 export function flattenRooms(floors) {
@@ -49,12 +49,17 @@ export function topRiskPatients(floors, limit = 10) {
 export function getFacilityStats(floors) {
     const all = flattenRooms(floors);
     const patientRooms = all.filter(({ room }) => room.type === "patient");
-    const counts = { normal: 0, inactive: 0, sensor: 0, warning: 0, danger: 0 };
+    // "센서 없음"(unmonitored)은 개별 존(zone) status가 아니라 room.status.room에만
+    // 수동으로 지정되는 값이라, worstStatus(room.zones)로 재계산하면 절대 잡히지 않는다
+    // — room.status.room을 그대로 쓴다. triggerAlarm/resolveAlarm이 알람 발생/해제 때마다
+    // room.status.room = worstStatus(zones)로 계속 동기화해주므로, 수동으로 "센서 없음"을
+    // 지정하지 않은 이상 두 값은 항상 같다 (2026-07-25 피드백).
+    const counts = { normal: 0, inactive: 0, sensor: 0, warning: 0, danger: 0, unmonitored: 0 };
     let sensorTotal = 0;
     let totalBeds = 0;
     let occupiedBeds = 0;
     for (const { room } of all) {
-        const status = worstStatus(room.zones);
+        const status = room.status.room;
         counts[status] += 1;
         sensorTotal += room.sensors?.length || 0;
         if (room.type === "patient") {
@@ -114,6 +119,11 @@ export function getMonitoringStats(floors, eventLog, connectionStatus) {
 
     for (const floor of floors) {
         for (const room of floor.rooms) {
+            // "센서 없음"으로 지정한 방은 실제로 센서가 없다는 뜻이므로, 관제 지표(관제 중
+            // 환자 수/평균 호흡수/센서 연결률)에도 집계하지 않는다 — 안 그러면 실제보다
+            // 관제되는 환자 수가 부풀려 보인다 (2026-07-25 피드백, 심각 #3).
+            if (room.status.room === "unmonitored") continue;
+
             const zones = room.zones || [];
             totalZones += zones.length;
             sensorErrorZones += zones.filter((z) => z.status === "sensor").length;
@@ -139,21 +149,16 @@ export function getMonitoringStats(floors, eventLog, connectionStatus) {
               ? ((totalZones - sensorErrorZones) / totalZones) * 100
               : 0;
 
-    // "오늘 위험 발생 건수"는 오늘 발생한 전체 이벤트(낙상/호흡이상/움직임없음/센서오류) 건수,
-    // "Critical 이벤트 수"는 그 중 가장 심각한 등급(낙상=danger)만 별도로 센 부분집합이다.
+    // "오늘 위험 발생 건수"는 오늘 발생한 전체 이벤트(낙상/호흡이상/움직임없음/센서오류) 건수다.
     const now = new Date();
     const todayOccurred = eventLog.filter((e) => e.action === "occurred" && isSameDay(e.time, now));
     const todayAlertCount = todayOccurred.length;
-    const todayCriticalCount = todayOccurred.filter((e) => ALARM_TYPE_TO_STATUS[e.type] === "danger").length;
-    const criticalEventRatio = todayAlertCount > 0 ? (todayCriticalCount / todayAlertCount) * 100 : 0;
 
     return {
         avgRespRate,
         monitoredPatients,
         sensorConnectionRate,
         todayAlertCount,
-        todayCriticalCount,
-        criticalEventRatio,
     };
 }
 

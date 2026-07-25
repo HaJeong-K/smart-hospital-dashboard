@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
 
 // 평면도 이미지가 없거나 로드에 실패하면(404 등) 깨진 이미지 아이콘 대신
 // 은은한 격자 placeholder를 대신 표시한다.
@@ -11,13 +12,13 @@ function FloorImage({ floor, showGrid = true }) {
     if (!src || error) {
         return (
             <g>
-                <rect x="0" y="0" width="1000" height="700" fill="var(--map-background)" />
+                <rect x="0" y="0" width={CANVAS_W} height={CANVAS_H} fill="var(--map-background)" />
                 {showGrid && (
                     <>
                         <pattern id="floor-grid" width="40" height="40" patternUnits="userSpaceOnUse">
                             <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--border)" strokeWidth="1" />
                         </pattern>
-                        <rect x="0" y="0" width="1000" height="700" fill="url(#floor-grid)" />
+                        <rect x="0" y="0" width={CANVAS_W} height={CANVAS_H} fill="url(#floor-grid)" />
                     </>
                 )}
             </g>
@@ -29,8 +30,8 @@ function FloorImage({ floor, showGrid = true }) {
             href={src}
             x="0"
             y="0"
-            width="1000"
-            height="700"
+            width={CANVAS_W}
+            height={CANVAS_H}
             preserveAspectRatio="none"
             onError={() => setError(true)}
         />

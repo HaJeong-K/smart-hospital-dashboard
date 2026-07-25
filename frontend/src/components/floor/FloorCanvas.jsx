@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { MapPinned } from "lucide-react";
 
 import FloorImage from "./FloorImage";
 
@@ -12,10 +13,7 @@ import FloorDoors from "./FloorDoors";
 
 import FloorStructures from "./FloorStructures";
 
-import FloorHeader from "../dashboard/FloorHeader";
-
-const CANVAS_W = 1000;
-const CANVAS_H = 700;
+import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
 const ZOOM_PADDING_RATIO = 0.035; // 방/벽이 차지한 영역 기준 여백(그 영역 크기 대비 비율) — 평면도를 더 크게 보이게 하기 위해 축소 (2026-07-22 피드백)
 
 // 방(room) 폴리곤 + 벽(wall) 선 + 계단/엘리베이터 심볼이 실제로 그려진 영역만 계산한다 —
@@ -84,11 +82,17 @@ function FloorCanvas({
 
         <div className="floor-canvas">
 
-            <FloorHeader
-
-                floor={floor}
-
-            />
+            {/* 평면도 두 개를 하나의 카드(.floor-plans-card) 안에 나란히 넣으므로, 층 이름/
+                색상 범례를 담은 큰 헤더(dashboard/FloorHeader.jsx) 대신 어느 층인지만
+                구분되는 작은 라벨만 보여준다 — 범례는 그 카드의 공용 헤더에서 한 번만
+                보여준다 (2026-07-25 피드백 — 평면도 두 칸을 한 칸으로 합치고 범례 중복
+                제거). 이 컴포넌트(FloorCanvas)는 이제 항상 이 라벨만 쓰므로 compact 분기를
+                없애고 단순화했다 — FloorHeader 자체는 PatientFloorCanvas.jsx(환자 관리
+                화면)가 여전히 쓰고 있어서 그대로 둔다. */}
+            <div className="floor-canvas__label">
+                <MapPinned size={13} />
+                {floor.name}
+            </div>
 
             {/* preserveAspectRatio="xMidYMid meet" (기본값): 균일 스케일로 늘어짐/눌림 없이 표시한다.
                 "slice"는 박스를 꽉 채우지만 좌우(또는 상하)가 잘려서 방("301", "화장실" 등)이 화면

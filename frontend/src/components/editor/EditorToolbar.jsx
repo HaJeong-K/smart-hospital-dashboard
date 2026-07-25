@@ -3,8 +3,6 @@ import { useRef } from "react";
 import {
     Save,
     FolderOpen,
-    Undo2,
-    Redo2,
     Grid2X2,
     Magnet,
     ZoomIn,
@@ -20,6 +18,7 @@ import {
     Expand,
     ArrowUpDown,
     MoveUpRight,
+    Waypoints,
 } from "lucide-react";
 
 function EditorToolbar({
@@ -27,6 +26,18 @@ function EditorToolbar({
     rooms,
 
     setRooms,
+
+    walls,
+
+    setWalls,
+
+    doors,
+
+    setDoors,
+
+    structures,
+
+    setStructures,
 
     zoom,
 
@@ -40,10 +51,6 @@ function EditorToolbar({
 
     setSnap,
 
-    onUndo,
-
-    onRedo,
-
     drawMode,
 
     setDrawMode,
@@ -56,6 +63,9 @@ function EditorToolbar({
 
     const jsonInputRef = useRef(null);
 
+    // 예전에는 방(rooms)만 내보내고 벽/문/구조물은 빠뜨려서, 이 JSON을 다시 불러오면
+    // 벽/문/계단 등이 전부 사라지는 반쪽짜리 백업이었다 — 전부 포함하도록 수정
+    // (2026-07-25 피드백).
     const saveJson = () => {
 
         const blob = new Blob(
@@ -71,6 +81,12 @@ function EditorToolbar({
                     height: 700,
 
                     rooms,
+
+                    walls,
+
+                    doors,
+
+                    structures,
 
                 }, null, 4),
 
@@ -113,6 +129,9 @@ function EditorToolbar({
                 const json = JSON.parse(reader.result);
 
                 setRooms(json.rooms ?? []);
+                setWalls(json.walls ?? []);
+                setDoors(json.doors ?? []);
+                setStructures(json.structures ?? []);
 
             }
 
@@ -164,13 +183,16 @@ function EditorToolbar({
 
     };
 
-    const clearRooms = () => {
+    // "초기화"라는 이름과 달리 예전에는 방(rooms)만 지우고 벽/문/구조물은 그대로 남아
+    // 있어서 실제로는 초기화가 아니었다 — 이 캔버스에 그려진 모든 것(방/벽/문/계단·
+    // 엘리베이터·에스컬레이터)을 전부 지우도록 수정 (2026-07-25 피드백).
+    const resetAll = () => {
 
         if (
 
             !window.confirm(
 
-                "모든 병실을 삭제하시겠습니까?"
+                "이 층의 방/벽/문/구조물을 전부 삭제하시겠습니까? 되돌릴 수 없습니다."
 
             )
 
@@ -181,6 +203,9 @@ function EditorToolbar({
         }
 
         setRooms([]);
+        setWalls([]);
+        setDoors([]);
+        setStructures([]);
 
     };
 
@@ -254,6 +279,22 @@ function EditorToolbar({
                     <RectangleHorizontal size={18} />
 
                     사각형 벽
+
+                </button>
+
+                <button
+
+                    className={`toolbar-btn ${drawMode === "wallPolygon" ? "active" : ""}`}
+
+                    onClick={() => setDrawMode("wallPolygon")}
+
+                    title="점을 하나씩 찍어 자유 형태의 벽을 그립니다 (더블클릭하면 첫 점과 자동으로 이어져 닫힙니다)"
+
+                >
+
+                    <Waypoints size={18} />
+
+                    다각형 벽
 
                 </button>
 
@@ -383,73 +424,29 @@ function EditorToolbar({
 
             </div>
 
+            {/* Undo/Redo는 상단 헤더(FloorEditor.jsx)에 아이콘 하나로 통합돼 있다 — 예전에는
+                여기(아이콘만)와 헤더(텍스트 포함) 두 곳에 완전히 같은 기능이 중복돼 있었다
+                (2026-07-25 피드백). */}
+
+            {/* "초기화"(전체 삭제, 위험한 동작)를 확대/축소 버튼 바로 옆에 두면 오조작
+                위험이 있다는 피드백에 따라, Grid/Snap/전체 선택 자리와 서로 위치를
+                맞바꿨다 — 이제 혼자 떨어진 그룹이라 확대/축소를 조작하다 실수로 누를
+                가능성이 줄어든다 (2026-07-25 피드백). */}
             <div className="toolbar-group">
 
                 <button
 
-                    className="toolbar-btn"
+                    className="toolbar-btn danger"
 
-                    onClick={onUndo}
+                    onClick={resetAll}
 
-                >
-
-                    <Undo2 size={18} />
-
-                </button>
-
-                <button
-
-                    className="toolbar-btn"
-
-                    onClick={onRedo}
+                    title="이 층의 방/벽/문/구조물을 전부 삭제합니다"
 
                 >
 
-                    <Redo2 size={18} />
+                    <Trash2 size={18} />
 
-                </button>
-
-                <button
-
-                    className={`toolbar-btn ${grid ? "active" : ""}`}
-
-                    onClick={() => setGrid(!grid)}
-
-                >
-
-                    <Grid2X2 size={18} />
-
-                    Grid
-
-                </button>
-
-                <button
-
-                    className={`toolbar-btn ${snap ? "active" : ""}`}
-
-                    onClick={() => setSnap(!snap)}
-
-                >
-
-                    <Magnet size={18} />
-
-                    Snap
-
-                </button>
-
-                <button
-
-                    className={`toolbar-btn ${groupSelect ? "active" : ""}`}
-
-                    onClick={() => setGroupSelect(!groupSelect)}
-
-                    title="배치도 전체(방+벽+문)를 감싸는 모서리 핸들을 표시합니다 — 드래그하면 전체가 비율대로 확대/축소됩니다"
-
-                >
-
-                    <Expand size={18} />
-
-                    전체 선택
+                    초기화
 
                 </button>
 
@@ -517,15 +514,45 @@ function EditorToolbar({
 
                 <button
 
-                    className="toolbar-btn danger"
+                    className={`toolbar-btn ${grid ? "active" : ""}`}
 
-                    onClick={clearRooms}
+                    onClick={() => setGrid(!grid)}
 
                 >
 
-                    <Trash2 size={18} />
+                    <Grid2X2 size={18} />
 
-                    초기화
+                    Grid
+
+                </button>
+
+                <button
+
+                    className={`toolbar-btn ${snap ? "active" : ""}`}
+
+                    onClick={() => setSnap(!snap)}
+
+                >
+
+                    <Magnet size={18} />
+
+                    Snap
+
+                </button>
+
+                <button
+
+                    className={`toolbar-btn ${groupSelect ? "active" : ""}`}
+
+                    onClick={() => setGroupSelect(!groupSelect)}
+
+                    title="배치도 전체(방+벽+문)를 감싸는 모서리 핸들을 표시합니다 — 드래그하면 전체가 비율대로 확대/축소됩니다"
+
+                >
+
+                    <Expand size={18} />
+
+                    전체 선택
 
                 </button>
 

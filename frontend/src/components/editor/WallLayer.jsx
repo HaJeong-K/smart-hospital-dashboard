@@ -109,7 +109,7 @@ function WallLayer({ walls, selectedWall, setWalls, setSelectedWall }) {
                         <polyline
                             points={pointsToString(wall.points)}
                             fill="none"
-                            stroke={active ? "#3b82f6" : "#6b7280"}
+                            stroke={active ? "#3b82f6" : "var(--wall-color, #6b7280)"}
                             strokeWidth={strokeWidth}
                             strokeLinecap="square"
                             strokeLinejoin="round"

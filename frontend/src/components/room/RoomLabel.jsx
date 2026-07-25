@@ -1,5 +1,4 @@
-const CANVAS_W = 1000;
-const CANVAS_H = 700;
+import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
 
 function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));

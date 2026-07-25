@@ -1,7 +1,5 @@
 import stairsIconSrc from "../../assets/icons/stairs.png";
-
-const CANVAS_W = 1000;
-const CANVAS_H = 700;
+import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
 
 // room.type === "stairs"인 방 위에 겹쳐 그리는 계단 기호 — 사용자가 제공한 참고
 // 아이콘(계단.png)을 그대로 사용한다(직접 그린 SVG 대체 없이 이미지 원본을 씀).

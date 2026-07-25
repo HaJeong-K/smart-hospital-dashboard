@@ -26,49 +26,17 @@ function FloorManager({
 
     const navigate = useNavigate();
     const removeFloorFromStore = useDashboardStore((s) => s.removeFloor);
+    // 예전에는 이 화면이 층 생성 로직을 자체 구현(`floor-${Date.now()}` id, Floor Editor로
+    // 자동 이동 없음)해서, "호실별 관리"에서 층을 추가할 때(스토어의 addFloor 액션 재사용,
+    // uid("floor") id, 생성 후 바로 Floor Editor로 이동)와 동작이 서로 달랐다 — 스토어
+    // 액션 하나로 통일한다 (2026-07-25 피드백).
+    const addFloorToStore = useDashboardStore((s) => s.addFloor);
 
     const fileRefs = useRef({});
 
     const addFloor = () => {
-
-        const next = hospital.floors.length + 1;
-
-        const newFloor = {
-
-            id: `floor-${Date.now()}`,
-
-            name: `${next}F`,
-
-            floorMap: { type: "image", src: null, width: 1000, height: 700 },
-
-            rooms: [],
-
-            sensors: [],
-
-            walls: [],
-
-            doors: [],
-
-            structures: [],
-
-            beds: 0,
-
-        };
-
-        setHospital(prev => ({
-
-            ...prev,
-
-            floors: [
-
-                ...prev.floors,
-
-                newFloor,
-
-            ],
-
-        }));
-
+        const id = addFloorToStore();
+        navigate(`/editor/${id}`);
     };
 
     const removeFloor = (id) => {

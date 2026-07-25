@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Filter, RotateCcw } from "lucide-react";
 
+import { STATUS_META } from "../../data/floorsData";
+
 // 이모지 대신 범례(FloorLegend)와 동일한 단색 원(.legend)으로 상태를 표시해
-// 화면 전체에서 상태 표기 방식을 하나로 통일한다.
-const FILTERS = [
-    { key: "normal", label: "정상" },
-    { key: "inactive", label: "움직임 없음" },
-    { key: "warning", label: "호흡 이상" },
-    { key: "danger", label: "낙상" },
-    { key: "sensor", label: "센서 오류" },
-];
+// 화면 전체에서 상태 표기 방식을 하나로 통일한다. 라벨은 FloorLegend.jsx와 동일하게
+// STATUS_META에서 직접 가져온다 — 예전에는 라벨을 여기 따로 손으로 적어놔서, STATUS_META가
+// 바뀌어도 이 필터 목록만 안 바뀌는 문제가 있었다(2026-07-25 피드백). "센서 없음"이 빠져
+// 있으면 필터를 하나라도 켜는 순간 센서 없음 방은 선택할 방법이 없어 항상 회색 처리
+// (dimmed)되어 버리는 문제도 있었다 — 순서만 이 목록으로 정하고 나머지는 STATUS_META를 따른다.
+const FILTER_ORDER = ["normal", "inactive", "warning", "danger", "sensor", "unmonitored"];
 
 // 층 선택 줄 우측 끝에 놓이는 아이콘 버튼 — 클릭하면 상태별 체크박스 목록이 팝오버로
 // 뜬다. 여러 상태를 동시에 선택(다중 선택)할 수 있고, 아무것도 선택하지 않으면(기본값)
@@ -67,15 +67,15 @@ function RoomFilter({
                         </button>
                     </div>
 
-                    {FILTERS.map((item) => (
-                        <label key={item.key} className="status-filter-option">
+                    {FILTER_ORDER.map((key) => (
+                        <label key={key} className="status-filter-option">
                             <input
                                 type="checkbox"
-                                checked={selected.has(item.key)}
-                                onChange={() => onToggle(item.key)}
+                                checked={selected.has(key)}
+                                onChange={() => onToggle(key)}
                             />
-                            <span className={`legend ${item.key}`} />
-                            {item.label}
+                            <span className={`legend ${key}`} />
+                            {STATUS_META[key].label}
                         </label>
                     ))}
                 </div>

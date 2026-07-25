@@ -43,6 +43,11 @@ function PatientDetailModal({ room, floor, onClose }) {
     if (!room) return null;
 
     const isPatientRoom = room.type === "patient";
+    // "대표 상태"를 센서 없음으로 지정하면, 개별 존의 status 값(알람 이벤트로만 바뀌는
+    // 별개 필드라 이 지정과 무관하게 "정상"으로 남아있음)과 상관없이 이 방 안의 모든
+    // 침대/구역은 상태 색을 표시하지 않는다 (2026-07-25 피드백, PatientPanel/RoomsManager와
+    // 동일 규칙).
+    const roomUnmonitored = room.status.room === "unmonitored";
 
     const startMove = (bedId) => {
         setMovingBedId(bedId);
@@ -81,10 +86,12 @@ function PatientDetailModal({ room, floor, onClose }) {
                         return (
                             <div key={bed.id} className={`patient-detail-card ${p ? "" : "vacant"}`}>
                                 <div className="patient-detail-card__top">
-                                    <span
-                                        className="room-status"
-                                        style={{ background: STATUS_META[zone?.status || "normal"]?.color }}
-                                    />
+                                    {!roomUnmonitored && (
+                                        <span
+                                            className="room-status"
+                                            style={{ background: STATUS_META[zone?.status || "normal"]?.color }}
+                                        />
+                                    )}
                                     <User size={16} />
                                     <strong>{bed.label}</strong>
                                     {p ? (
@@ -118,7 +125,7 @@ function PatientDetailModal({ room, floor, onClose }) {
                                 {p && (
                                     <div className="patient-detail-card__meta">
                                         <div><strong>과거 병력</strong> {p.history || "기록 없음"}</div>
-                                        <div><strong>현재 증상</strong> {p.currentSymptom || "특이사항 없음"}</div>
+                                        <div><strong>특이사항</strong> {p.currentSymptom || "없음"}</div>
                                     </div>
                                 )}
 
@@ -170,9 +177,13 @@ function PatientDetailModal({ room, floor, onClose }) {
                         </p>
                         <div className="zone-grid" style={{ marginTop: 12 }}>
                             {room.zones.map((zone) => (
-                                <div key={zone.id} className={`zone-tile ${zone.status}`}>
+                                <div key={zone.id} className={`zone-tile ${roomUnmonitored ? "unmonitored" : zone.status}`}>
                                     <span>{zone.label}</span>
-                                    <strong><span className={`legend ${zone.status}`} /> {STATUS_META[zone.status]?.label}</strong>
+                                    {roomUnmonitored ? (
+                                        <strong>센서 없음</strong>
+                                    ) : (
+                                        <strong><span className={`legend ${zone.status}`} /> {STATUS_META[zone.status]?.label}</strong>
+                                    )}
                                 </div>
                             ))}
                         </div>

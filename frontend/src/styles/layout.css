@@ -354,12 +354,13 @@
    불필요하게 많이 차지하지 않도록 여백만 좁힌다(다른 화면에는 영향 없음 — 전부
    .content--fixed 하위에서만 적용). 카드 내용/기능은 그대로 유지된다. */
 .content--fixed .monitoring-kpi-grid{
-    margin-bottom:12px;
+    margin-bottom:10px;
+    gap:10px;
     flex-shrink:0;
 }
 
 .content--fixed .monitoring-kpi-card{
-    min-height:56px;
+    min-height:40px;
 }
 
 .content--fixed .top-toolbar{
@@ -368,34 +369,41 @@
 }
 
 /* Monitoring 고정 화면 전용 축소 타이포/여백 — 배치도 비중을 키우고 나니 위쪽 정보들이
-   상대적으로 커 보여, 같은 정보를 더 작은 글씨/여백으로 표시한다 (2026-07-22 피드백).
+   상대적으로 커 보여, 같은 정보를 더 작은 글씨/여백으로 표시한다 (2026-07-22 피드백,
+   2026-07-25 피드백으로 한 차례 더 축소 — 알람창에 더 많은 공간을 확보하기 위함).
    다른 화면(환자관리/설정 등)에서 재사용되는 클래스라도 .content--fixed 하위(=Monitoring)
    에서만 적용되도록 스코프를 좁혔다. */
 .content--fixed .kpi-card{
-    padding:10px 14px;
+    padding:6px 12px;
 }
 
 .content--fixed .kpi-card span{
-    font-size:11px;
+    font-size:10px;
 }
 
 .content--fixed .kpi-card h2{
-    font-size:18px;
-    margin-top:4px;
+    font-size:15px;
+    margin-top:2px;
 }
 
 .content--fixed .kpi-icon{
-    width:32px;
-    height:32px;
+    width:24px;
+    height:24px;
+    border-radius:8px;
 }
 
 .content--fixed .kpi-icon svg{
-    width:16px;
-    height:16px;
+    width:13px;
+    height:13px;
 }
 
 .content--fixed .kpi-unit{
-    font-size:11px;
+    font-size:10px;
+}
+
+.content--fixed .kpi-desc{
+    margin-top:2px;
+    font-size:10px;
 }
 
 .content--fixed .kpi-desc{
@@ -557,12 +565,16 @@
 
     display:flex;
 
-    flex-direction:column;
+    /* 좌: 평면도(들)가 전체 높이를 다 쓰고, 우: 환자정보/알람/이벤트 3개 패널이 세로로
+       쌓이는 컬럼 — 배치도 아래 가로 3분할이었던 것을 우측 세로 컬럼으로 되돌린다
+       (2026-07-25 피드백. .floor-canvas의 flex:5 : .bottom-panels의 flex:1 비율은 그대로
+       재사용되지만, 이 컨테이너가 row가 되면서 세로 분배가 아니라 가로 폭 분배로 바뀐다). */
+    flex-direction:row;
 
     gap:16px;
 
     /* .content--fixed(Monitoring 전용 고정 레이아웃) 안에서 위쪽 KPI/툴바/필터/층선택
-       영역이 차지하고 남는 높이를 전부 차지해, 배치도+하단 패널이 화면에 딱 맞고
+       영역이 차지하고 남는 높이를 전부 차지해, 배치도+우측 패널이 화면에 딱 맞고
        페이지 자체는 스크롤되지 않도록 한다 (2026-07-22 피드백). */
     flex:1;
 
@@ -1109,6 +1121,50 @@
 }
 
 /* ==========================================================
+   FLOOR PLANS CARD — 평면도(1~2개) + 선택한 병실 정보를 하나로 합친 카드
+   (2026-07-25 피드백: 평면도가 층마다 카드/범례를 따로 갖던 것을 하나의 카드로 통합).
+========================================================== */
+
+.floor-plans-card{
+
+    display:flex;
+    flex-direction:column;
+
+    background:var(--surface);
+
+    border:1px solid var(--border);
+
+    border-radius:24px;
+
+    overflow:hidden;
+
+    /* 우측 패널(알람+이벤트)이 세로 컬럼으로 옮겨가면서, .dashboard(flex row)의 남은
+       가로 공간을 그 컬럼과 5:1 비율로 나눠 갖는다 — 배치도를 더 크게 키워달라는 피드백
+       반영(2026-07-22 세로 비율로 3:1→4:1→5:1 확대해오던 것을 2026-07-25에 가로 비율로
+       그대로 이어받음). 고정 px 대신 비율 분배라, 화면 폭이 좁아져도 양쪽이 함께 줄어들
+       뿐 화면 밖으로 넘치지 않는다. */
+    flex:5;
+
+    min-width:0;
+
+    min-height:0;
+
+}
+
+.floor-plans-card .floor-header{
+    flex-shrink:0;
+}
+
+/* 카드 안에 중첩된 평면도는 더 이상 자기 자신의 카드 테두리/배경이 필요 없다 —
+   바깥 .floor-plans-card 하나가 "한 칸"의 시각적 경계 역할을 전부 맡는다. */
+.floor-plans-card .floor-canvas,
+.floor-plans-card .floor-canvas-row{
+    background:transparent;
+    border:none;
+    border-radius:0;
+}
+
+/* ==========================================================
    FLOOR CANVAS
 ========================================================== */
 
@@ -1125,32 +1181,79 @@
 
     overflow:hidden;
 
-    /* 하단 패널(환자정보+알람+이벤트)이 배치도 아래로 가로 배치되면서, .dashboard(flex column)의
-       남은 세로 공간을 하단 패널과 5:1 비율로 나눠 갖는다 — 배치도를 더 크게 키워달라는
-       피드백 반영(2026-07-22, 3:1→4:1→5:1로 재요청마다 추가 확대. 페이지 상단 타이틀
-       제거로 확보된 공간도 이쪽으로 흡수). 고정 px 대신 비율 분배라, 화면 높이가 낮아도
-       양쪽이 함께 줄어들 뿐 화면 밖으로 넘치지 않는다. */
-    flex:5;
+    /* .floor-plans-card 안에서 선택한 병실 정보 영역(.floor-plans-card__detail)과
+       4:2(=2:1) 비율로 세로 공간을 나눠 갖는다 — 평면도를 조금 더 키워달라는 피드백에
+       따라 기존 3:2에서 소폭 확대했다 (2026-07-25 피드백). */
+    flex:4;
 
-    min-height:260px;
+    min-width:0;
+
+    min-height:180px;
 
 }
 
 /* 선택한 층 하나만 보여주면 배치도 옆에 공간이 많이 남는다는 피드백에 따라, 층이
    2개 이상이면 선택한 층 + 인접 층을 나란히 두 개 보여준다(Dashboard.jsx의 secondaryFloor).
-   이 줄(row)이 .dashboard 안에서 기존 .floor-canvas가 갖던 5:1 비율을 그대로 대신 가져가고,
-   내부의 두 .floor-canvas는 폭을 절반씩 나눠 갖는다. */
+   이 줄(row)이 .floor-plans-card 안에서 기존 .floor-canvas가 갖던 4:2 비율을 그대로 대신
+   가져가고, 내부의 두 .floor-canvas는 폭을 절반씩 나눠 갖는다. */
 .floor-canvas-row{
     display:flex;
     flex-direction:row;
-    gap:16px;
-    flex:5;
-    min-height:260px;
+    flex:4;
+    min-width:0;
+    min-height:180px;
 }
 
 .floor-canvas-row .floor-canvas{
     flex:1;
+    min-width:0;
     min-height:0;
+}
+
+/* 나란히 놓인 두 평면도 사이 구분선 — 카드 테두리를 없앤 대신 어디부터 다른 층인지
+   구분되도록 한다. */
+.floor-canvas-row .floor-canvas + .floor-canvas{
+    border-left:1px solid var(--border);
+}
+
+/* 압축 모드(compact)에서 평면도별 색상 범례 대신 보여주는 최소 라벨 — 범례는
+   .floor-plans-card의 공용 헤더에서 한 번만 보여주고, 여기서는 "어느 층인지"만 표시한다. */
+.floor-canvas__label{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    flex-shrink:0;
+    padding:8px 14px;
+    font-size:13px;
+    font-weight:700;
+    color:var(--text-secondary);
+    border-bottom:1px solid var(--border);
+}
+
+/* 평면도 카드 안, 선택한 병실 정보 + 이벤트 이력이 반반으로 나란히 표시되는 아래쪽
+   구역 — 예전에 각자 별도 카드였던 Patient Information/Event Timeline 패널을 그대로
+   재사용하되, 이 카드에 이미 있는 테두리/배경과 겹치지 않도록 자체 테두리/그림자만
+   지운다. 우측 Alarm 패널이 세로 공간을 전부 쓸 수 있도록 여기서 흡수했다
+   (2026-07-25 피드백). 평면도(.floor-canvas)와 4:2 비율로 세로 공간을 나눠 갖는다. */
+.floor-plans-card__detail{
+    display:flex;
+    flex:2;
+    min-height:0;
+    border-top:1px solid var(--border);
+}
+
+.floor-plans-card__detail .patient-panel,
+.floor-plans-card__detail .event-panel{
+    flex:1;
+    min-width:0;
+    border:none;
+    border-radius:0;
+    box-shadow:none;
+    background:transparent;
+}
+
+.floor-plans-card__detail .event-panel{
+    border-left:1px solid var(--border);
 }
 
 .floor-header{
@@ -1268,6 +1371,12 @@
     background:var(--room-sensor);
 }
 
+/* 센서 없음(창고 등 애초에 센서가 설치되지 않은 구역) — 5색 알람 규칙과 별개로 추가된
+   회색 상태 (2026-07-25 피드백). */
+.legend.unmonitored{
+    background:var(--room-neutral);
+}
+
 /* ==========================================================
    ROOM
 ========================================================== */
@@ -1300,36 +1409,14 @@
    ROOM STATUS
 ========================================================== */
 
-.room.normal polygon{
-
-    fill:#22c55e;
-
-}
-
-.room.inactive polygon{
-
-    fill:var(--room-inactive);
-
-}
-
-.room.sensor polygon{
-
-    fill:var(--room-sensor);
-
-}
-
-.room.warning polygon{
-
-    fill:#f59e0b;
-
-}
-
+/* 색은 RoomPolygon.jsx가 <polygon fill="..."> 속성으로 직접 계산해서 넣는다(병실이
+   아니면 회색으로 바뀌는 등 room.type에 따라 달라져야 해서 순수 CSS로는 표현이 안 됨).
+   여기서는 상태별 고정 색을 다시 지정하지 않는다 — 예전에는 이 규칙이 fill 속성을
+   덮어써서 "병실 아님" 회색 처리가 화면에 전혀 반영되지 않는 버그가 있었다
+   (SVG presentation attribute는 CSS 클래스 규칙에 항상 진다, 2026-07-25 피드백으로 발견).
+   낙상(danger) 깜빡임 애니메이션만 여전히 여기서 담당한다. */
 .room.danger polygon{
-
-    fill:#ef4444;
-
     animation:dangerBlink 1s infinite;
-
 }
 
 @keyframes dangerBlink{
@@ -1531,24 +1618,30 @@
 }
 
 /* ==========================================================
-   BOTTOM PANELS (구 RIGHT PANEL — 배치도 하단에 가로 배치)
+   BOTTOM PANELS (구 RIGHT PANEL → 배치도 하단 가로 배치(2026-07-22) → 다시 우측 세로
+   컬럼으로 복귀(2026-07-25 피드백). 클래스명은 과거 이름 그대로 유지.
+   Patient Information/Event Timeline은 .floor-plans-card 쪽으로 옮겨가서 이제 Alarm
+   하나만 남아 이 컬럼 세로 공간을 전부 차지한다.)
 ========================================================== */
 
 .bottom-panels{
 
     display:grid;
 
-    grid-template-columns:repeat(3,1fr);
+    grid-template-columns:1fr;
+
+    grid-template-rows:1fr;
 
     gap:20px;
 
-    /* 배치도(.floor-canvas)가 이 영역의 5배 세로 크기를 갖도록 1:5 비율로 남은 공간을
-       나눠 갖는다 — 화면 높이가 낮아지면 배치도와 함께 비례해서 줄어들 뿐 화면 밖으로
-       넘치지 않고, 그 대신 패널 내부(알람 목록/이벤트 목록/환자 병상 목록)만 넘칠 때
-       자체 스크롤된다 (2026-07-22 피드백 — 스크롤 없는 고정 화면, 배치도 확대). */
+    /* 평면도 카드(.floor-plans-card)가 이 컬럼의 5배 가로 폭을 갖도록 5:1 비율로 남은
+       공간을 나눠 갖는다 — 화면 폭이 좁아지면 평면도와 함께 비례해서 줄어들 뿐 화면
+       밖으로 넘치지 않고, 그 대신 패널 내부(알람 목록)만 넘칠 때 자체 스크롤된다. */
     flex:1;
 
-    min-height:140px;
+    min-width:280px;
+
+    min-height:0;
 
 }
 
@@ -1755,6 +1848,51 @@
 
 }
 
+/* 병상 한 줄 요약(> 아이콘 + 침대 + 환자명) — 침대 번호와 환자명이 서로 다른 줄에
+   떨어져 있어 분리돼 보인다는 피드백에 따라 한 줄로 합치고, 클릭하면 아래에 상세
+   (활력징후/누적 횟수/특이사항)가 펼쳐지도록 한다 (2026-07-25 피드백). */
+.patient-bed-summary{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    width:100%;
+    padding:0;
+    border:none;
+    background:transparent;
+    color:var(--text);
+    font:inherit;
+    text-align:left;
+    cursor:pointer;
+}
+
+.patient-bed-summary svg{
+    color:var(--text-secondary);
+    flex-shrink:0;
+}
+
+.patient-bed-summary span{
+    color:var(--text-secondary);
+    font-size:14px;
+}
+
+.patient-bed-summary .bed-vacant{
+    font-style:italic;
+}
+
+/* 병상 상태 색 — 요약 줄 맨 앞에 원으로 표시 (2026-07-25 피드백). */
+.patient-bed-status-dot{
+    width:11px;
+    height:11px;
+    border-radius:50%;
+    flex-shrink:0;
+}
+
+.patient-bed-detail{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+}
+
 .patient-row .legend{
     width:9px;
     height:9px;
@@ -1936,27 +2074,39 @@
 
 }
 
+/* 하드코딩 헥스값 대신 STATUS_META와 같은 CSS 변수를 참조한다 — 예전엔 --room-sensor
+   (라이트 #1e2430 / 다크 #0b0d12)와 다른 #0f172a를 따로 박아놔서 센서오류 카드 테두리가
+   다른 곳(범례/평면도/상태 점)의 센서오류 색과 미묘하게 달랐다 (2026-07-25 피드백). */
 .alarm-card.normal{
 
-    border-left:5px solid #22c55e;
+    border-left:5px solid var(--room-normal);
 
 }
 
 .alarm-card.warning{
 
-    border-left:5px solid #f59e0b;
+    border-left:5px solid var(--room-warning);
+
+}
+
+/* "움직임 없음"(inactive)이 이 클래스 없이 warning으로 새서 주황 테두리로 잘못
+   표시되던 문제 — 5색 규칙(정상/움직임없음/호흡이상/낙상/센서오류) 위반이었다
+   (2026-07-25 피드백, 심각 #4). */
+.alarm-card.inactive{
+
+    border-left:5px solid var(--room-inactive);
 
 }
 
 .alarm-card.danger{
 
-    border-left:5px solid #ef4444;
+    border-left:5px solid var(--room-danger);
 
 }
 
 .alarm-card.sensor{
 
-    border-left:5px solid #0f172a;
+    border-left:5px solid var(--room-sensor);
 
 }
 
@@ -2072,33 +2222,46 @@
 
 }
 
+/* 하드코딩 헥스값 대신 CSS 변수를 참조한다 — 라이트 테마에서는 우연히 값이 같아 보이지
+   않던 문제였지만, 다크 테마에서는 --room-inactive/--room-sensor 값이 라이트와 달라서
+   이 하드코딩된 색만 테마 전환에 반응하지 않고 그대로 남아있었다 (2026-07-25 피드백).
+   .event-item.normal은 "정상" 상태가 아니라 "오탐(false_alarm) 처리" 결과를 나타내는데,
+   별도의 파란 계열 변수가 없어 --room-inactive를 그대로 재사용한다. */
 .event-item.normal{
 
-    border-left:4px solid #3b82f6;
+    border-left:4px solid var(--room-inactive);
 
 }
 
 .event-item.success{
 
-    border-left:4px solid #22c55e;
+    border-left:4px solid var(--success);
 
 }
 
 .event-item.warning{
 
-    border-left:4px solid #f59e0b;
+    border-left:4px solid var(--room-warning);
+
+}
+
+/* "움직임 없음"(inactive) 발생 이벤트 전용 — 예전엔 이 클래스가 없어서 danger/sensor가
+   아닌 모든 발생 이벤트가 전부 warning(주황)으로 표시됐다 (2026-07-25 피드백, 심각 #4). */
+.event-item.inactive{
+
+    border-left:4px solid var(--room-inactive);
 
 }
 
 .event-item.danger{
 
-    border-left:4px solid #ef4444;
+    border-left:4px solid var(--room-danger);
 
 }
 
 .event-item.sensor{
 
-    border-left:4px solid #0f172a;
+    border-left:4px solid var(--room-sensor);
 
 }
 
@@ -2485,11 +2648,25 @@ button,
 
     }
 
+    /* 좁은 화면에서는 좌(평면도)/우(정보 패널 컬럼) 가로 분할이 의미가 없어지므로,
+       평면도 → 정보 패널 순으로 위아래로 쌓는다. */
+    .dashboard{
+
+        flex-direction:column;
+
+        flex:none;
+
+    }
+
     .bottom-panels{
 
         grid-template-columns:1fr;
 
+        grid-template-rows:none;
+
         flex:none;
+
+        min-width:0;
 
         min-height:0;
 
@@ -2503,15 +2680,19 @@ button,
 
     }
 
-    .dashboard{
+    .floor-plans-card{
 
         flex:none;
+
+        min-width:0;
 
     }
 
     .floor-canvas{
 
         flex:none;
+
+        min-width:0;
 
     }
 
@@ -2520,6 +2701,25 @@ button,
     .floor-canvas-row{
         flex-direction:column;
         flex:none;
+        min-width:0;
+    }
+
+    /* 세로로 쌓이면 옆 구분선(border-left)이 아니라 위 구분선이어야 자연스럽다. */
+    .floor-canvas-row .floor-canvas + .floor-canvas{
+        border-left:none;
+        border-top:1px solid var(--border);
+    }
+
+    /* 병실 정보 + 이벤트 이력도 좁은 화면에서는 나란히 두면 둘 다 너무 좁아지므로
+       세로로 쌓는다. */
+    .floor-plans-card__detail{
+        flex-direction:column;
+        flex:none;
+    }
+
+    .floor-plans-card__detail .event-panel{
+        border-left:none;
+        border-top:1px solid var(--border);
     }
 
 }
@@ -4041,6 +4241,12 @@ button,
     border-left-color:var(--room-danger);
 }
 
+/* 센서 없음으로 지정한 방은 기본값(정상=초록)이 아니라 회색 테두리로 구분한다
+   (2026-07-25 피드백 — 이 규칙이 빠져있어서 센서 없음 방이 정상처럼 초록으로 보였다). */
+.room-manage-item.unmonitored{
+    border-left-color:var(--room-neutral);
+}
+
 .room-manage-summary{
     display:flex;
     align-items:center;
@@ -4088,11 +4294,44 @@ button,
     display:flex;
     align-items:center;
     justify-content:space-between;
+    gap:8px;
     padding:10px 12px;
     border-radius:10px;
     border:1px solid var(--border);
     background:var(--surface2);
     font-size:14px;
+}
+
+/* 병실의 침대 외 존(화장실/샤워장 등) 타일에 삭제 버튼이 같이 붙을 때, 라벨+상태를
+   하나로 묶어서 .zone-tile 자체의 space-between이 [정보]-[삭제 버튼] 둘로만 나뉘게
+   한다 (2026-07-25 피드백, 존 종류를 사용자가 직접 추가/삭제할 수 있게 함). */
+.zone-tile-info{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex:1;
+    gap:8px;
+}
+
+.zone-tile-remove-btn,
+.bed-rank-remove-btn{
+    flex-shrink:0;
+}
+
+.zone-grid-empty{
+    grid-column:1/-1;
+    padding:10px 12px;
+    border-radius:10px;
+    border:1px dashed var(--border);
+    color:var(--text-secondary);
+    font-size:13px;
+}
+
+.zone-add-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-top:2px;
 }
 
 .zone-tile.warning{
@@ -4103,6 +4342,10 @@ button,
 .zone-tile.danger{
     border-color:var(--room-danger);
     background:rgba(239,68,68,.1);
+}
+
+.zone-tile.unmonitored{
+    border-color:var(--room-neutral);
 }
 
 /* ---- 통계 보고서: 추이 막대 그래프 (TrendBarChart) ---- */
@@ -4632,6 +4875,7 @@ button,
 
 .bed-rank-row{
     display:flex;
+    flex-wrap:wrap;
     align-items:center;
     gap:10px;
     padding:9px 12px;
@@ -4639,6 +4883,19 @@ button,
     border:1px solid var(--border);
     background:var(--surface2);
     font-size:14px;
+}
+
+/* 환자 배정/수정 버튼 — 모니터링에 있던 편집 기능을 호실별 관리로 옮겨오면서 추가
+   (2026-07-25 피드백). .bed-rank-counts가 이미 margin-left:auto로 남는 공간을 차지하므로
+   이 버튼은 자연스럽게 그 뒤(맨 오른쪽)에 붙는다. */
+.bed-rank-edit-btn{
+    flex-shrink:0;
+}
+
+.bed-rank-row > .patient-card{
+    width:100%;
+    padding:12px 0 0;
+    gap:8px;
 }
 
 .bed-rank-row .bed-status-dot{

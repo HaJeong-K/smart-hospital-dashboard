@@ -1,6 +1,7 @@
 import FloorImage from "../floor/FloorImage";
 import FloorHeader from "../dashboard/FloorHeader";
 import PatientRoomPolygon from "./PatientRoomPolygon";
+import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
 
 // preserveAspectRatio="xMidYMid meet" + object-fit:contain(layout.css): 균일 스케일로
 // 늘어짐도, 잘림도 없이 박스 안에 딱 맞게 표시한다 — FloorCanvas.jsx와 동일하게 맞춘다.
@@ -15,7 +16,7 @@ function PatientFloorCanvas({ floor, onRoomClick }) {
         <div className="floor-canvas patient-floor-canvas">
             <FloorHeader floor={floor} />
 
-            <svg className="floor-svg" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet">
+            <svg className="floor-svg" viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`} preserveAspectRatio="xMidYMid meet">
                 <FloorImage floor={floor} />
 
                 {floor.rooms.map((room) => (

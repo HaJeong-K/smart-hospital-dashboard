@@ -3,8 +3,11 @@
 // 나란히 붙일 때 경계선(가장자리)까지 맞춰줘야 "각지고 깔끔하게" 배치되므로, 중심 정렬만
 // 있던 것에 경계 정렬을 더했다 (2026-07-22 피드백 — "옆 구조체랑 크기, 위치 맞추는거").
 
-export const SVG_WIDTH = 1000;
-export const SVG_HEIGHT = 700;
+// 캔버스 크기는 structureGeometry.js(CANVAS_W/CANVAS_H)가 유일한 출처 — 예전엔 이 값
+// (1000x700)이 여러 파일에 따로 하드코딩돼 있어서 나중에 캔버스 크기를 바꾸려면 전부
+// 찾아 고쳐야 하는 문제가 있었다 (2026-07-25 피드백).
+import { CANVAS_W as SVG_WIDTH, CANVAS_H as SVG_HEIGHT } from "./structureGeometry";
+export { SVG_WIDTH, SVG_HEIGHT };
 export const SNAP_THRESHOLD = 6; // 캔버스 단위(1000x700 기준)
 
 export function polygonBox(polygon) {

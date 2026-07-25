@@ -1,4 +1,4 @@
-import { Wind, Users, Radar, ShieldAlert, AlertOctagon } from "lucide-react";
+import { Wind, Users, Radar, ShieldAlert } from "lucide-react";
 
 import { useDashboardStore } from "../../store/useDashboardStore";
 import { getMonitoringStats } from "../../utils/stats";
@@ -64,15 +64,6 @@ function MonitoringKpiPanel() {
                 title="오늘 위험 발생 건수"
                 value={stats.todayAlertCount}
                 unit="건"
-            />
-
-            <MonitoringKpiCard
-                icon={AlertOctagon}
-                tone="danger"
-                title="Critical 이벤트 수"
-                value={stats.todayCriticalCount}
-                unit="건"
-                desc={`오늘 전체 ${stats.todayAlertCount}건 중 ${stats.criticalEventRatio.toFixed(0)}%`}
             />
         </div>
     );

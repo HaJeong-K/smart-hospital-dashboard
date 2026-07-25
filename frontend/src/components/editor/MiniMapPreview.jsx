@@ -1,3 +1,5 @@
+import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
+
 // 전체 구성도(방 배치) 미리보기 — 원래는 캔버스 우측 하단에 작은 박스로 겹쳐 떠 있었는데,
 // 배치도를 가리고 위치도 고정 크기(160x112)라 잘 안 보인다는 피드백으로 Room Property
 // 패널 맨 아래(스크롤 영역 안)로 옮겼다. 가로는 패널 폭에 꽉 채우고, 세로는 실제 평면도
@@ -8,9 +10,9 @@ function MiniMapPreview({ background, rooms, selectedId }) {
     return (
         <div className="minimap-preview">
             <div className="minimap-preview__label">전체 구성도 미리보기</div>
-            <svg className="minimap-preview__svg" viewBox="0 0 1000 700">
+            <svg className="minimap-preview__svg" viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`}>
                 {background && (
-                    <image href={background} width="1000" height="700" />
+                    <image href={background} width={CANVAS_W} height={CANVAS_H} />
                 )}
                 {rooms.map((room) => {
                     const active = room.id === selectedId;
@@ -18,7 +20,7 @@ function MiniMapPreview({ background, rooms, selectedId }) {
                         <polygon
                             key={room.id}
                             points={room.polygon
-                                .map(([x, y]) => `${x * 1000},${y * 700}`)
+                                .map(([x, y]) => `${x * CANVAS_W},${y * CANVAS_H}`)
                                 .join(" ")}
                             fill={active ? "rgba(34,197,94,.45)" : "rgba(59,130,246,.3)"}
                             stroke={active ? "#22c55e" : "#2563eb"}

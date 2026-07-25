@@ -6,7 +6,7 @@ import {
     Minus,
 } from "lucide-react";
 
-import { ROOM_TYPES, STATUS_META, rebuildRoomStructure, setBedCount } from "../../data/floorsData";
+import { ROOM_TYPES, STATUS_META, rebuildRoomStructure, setBedCount, autoSensors } from "../../data/floorsData";
 import MiniMapPreview from "./MiniMapPreview";
 
 function RoomProperty({
@@ -151,8 +151,12 @@ function RoomProperty({
 
                                 value={room.status?.room || "normal"}
 
-                                onChange={(e)=>
-
+                                onChange={(e)=>{
+                                    const nextStatus = e.target.value;
+                                    // "센서 없음"이면 이 방의 센서를 전부 비우고(0개) 평면도에도
+                                    // 센서 심볼이 뜨지 않게 한다 — 애초에 센서가 없다는 뜻이므로.
+                                    // 다른 상태로 다시 바꾸면 존 개수만큼 센서를 복원한다
+                                    // (2026-07-25 피드백).
                                     updateRoom(item=>({
 
                                         ...item,
@@ -161,13 +165,14 @@ function RoomProperty({
 
                                             ...item.status,
 
-                                            room:e.target.value,
+                                            room:nextStatus,
 
-                                        }
+                                        },
+
+                                        sensors: nextStatus === "unmonitored" ? [] : autoSensors(item.zones),
 
                                     }))
-
-                                }
+                                }}
 
                             >
 

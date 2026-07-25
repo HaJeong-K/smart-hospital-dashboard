@@ -1,7 +1,5 @@
 import escalatorIconSrc from "../../assets/icons/escalator.png";
-
-const CANVAS_W = 1000;
-const CANVAS_H = 700;
+import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
 
 // room.type === "escalator"인 구조물 위에 겹쳐 그리는 에스컬레이터 기호 — 사용자가
 // 제공한 참고 아이콘(에스컬레이터.png)을 그대로 사용한다. StairsIcon과 동일하게

@@ -274,7 +274,7 @@ function StatsReport() {
 
             <div className="panel-section">
                 <h3>상태 분포 (전체 {stats.totalRooms}개 구역)</h3>
-                {["normal", "inactive", "warning", "danger", "sensor"].map((key) => (
+                {["normal", "inactive", "warning", "danger", "sensor", "unmonitored"].map((key) => (
                     <div className="stat-bar-row" key={key}>
                         <span className="stat-bar-label">
                             <span className={`legend ${key}`} /> {STATUS_META[key].label} {stats.counts[key]}
@@ -371,6 +371,7 @@ function StatsReport() {
                                 <th><span className="legend warning" /> 호흡 이상</th>
                                 <th><span className="legend danger" /> 낙상</th>
                                 <th><span className="legend sensor" /> 센서 오류</th>
+                                <th><span className="legend unmonitored" /> 센서 없음</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -387,6 +388,7 @@ function StatsReport() {
                                         <td>{s.counts.warning}</td>
                                         <td>{s.counts.danger}</td>
                                         <td>{s.counts.sensor}</td>
+                                        <td>{s.counts.unmonitored}</td>
                                     </tr>
                                 );
                             })}

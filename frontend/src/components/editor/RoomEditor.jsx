@@ -73,7 +73,9 @@ function RoomEditor({ rooms, selectedRoom, setSelectedRoom, setRooms }) {
                                 <div className="room-top">
                                     <BedDouble size={15} />
                                     <strong>{room.roomNo}</strong>
-                                    {status !== "normal" && (
+                                    {/* "센서 없음"은 알람이 아니라 중립 상태라 경고 아이콘을
+                                        띄우지 않는다 (2026-07-25 피드백). */}
+                                    {status !== "normal" && status !== "unmonitored" && (
                                         <ShieldAlert size={14} color="var(--danger)" />
                                     )}
                                     <span style={{ marginLeft: "auto", fontSize: 11, color: "var(--text-secondary)" }}>

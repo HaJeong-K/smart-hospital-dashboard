@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getFacilityStats, topRiskPatients } from "./stats";
+import { getFacilityStats, getMonitoringStats, topRiskPatients } from "./stats";
 
 describe("getFacilityStats", () => {
     it("층이 없으면 모든 수치가 0이다", () => {
@@ -10,7 +10,7 @@ describe("getFacilityStats", () => {
         expect(stats.counts.danger).toBe(0);
     });
 
-    it("room의 여러 zone 중 가장 심각한 상태(worstStatus)로 room을 집계한다", () => {
+    it("room.status.room을 그대로 집계에 사용한다", () => {
         const floors = [
             {
                 id: "1F",
@@ -20,6 +20,7 @@ describe("getFacilityStats", () => {
                         beds: [{ patient: { name: "홍길동" } }],
                         sensors: [{ id: "s1" }, { id: "s2" }],
                         zones: [{ status: "normal" }, { status: "danger" }],
+                        status: { room: "danger" },
                     },
                 ],
             },
@@ -36,6 +37,29 @@ describe("getFacilityStats", () => {
         expect(stats.counts.normal).toBe(0);
     });
 
+    it("room.status.room이 unmonitored(센서 없음)인 방은 zones 상태와 무관하게 unmonitored로 집계된다", () => {
+        const floors = [
+            {
+                id: "1F",
+                rooms: [
+                    {
+                        type: "other",
+                        beds: [],
+                        sensors: [],
+                        zones: [{ status: "normal" }],
+                        status: { room: "unmonitored" },
+                    },
+                ],
+            },
+        ];
+
+        const stats = getFacilityStats(floors);
+
+        expect(stats.counts.unmonitored).toBe(1);
+        expect(stats.counts.normal).toBe(0);
+        expect(stats.activeAlarmRoomCount).toBe(0);
+    });
+
     it("공용 구역(patient 아님)은 병실/병상 카운트에 들어가지 않는다", () => {
         const floors = [
             {
@@ -46,6 +70,7 @@ describe("getFacilityStats", () => {
                         beds: [],
                         sensors: [{ id: "s1" }],
                         zones: [{ status: "normal" }],
+                        status: { room: "normal" },
                     },
                 ],
             },
@@ -57,6 +82,37 @@ describe("getFacilityStats", () => {
         expect(stats.totalPatientRooms).toBe(0);
         expect(stats.totalBeds).toBe(0);
         expect(stats.counts.normal).toBe(1);
+    });
+});
+
+describe("getMonitoringStats", () => {
+    it("'센서 없음'으로 지정한 방은 관제 중 환자 수/센서 연결률 집계에서 제외된다", () => {
+        const floors = [
+            {
+                id: "1F",
+                rooms: [
+                    {
+                        id: "monitored",
+                        type: "patient",
+                        beds: [{ id: "m__bed1", zoneId: "m__bed1", patient: { name: "환자A" } }],
+                        zones: [{ id: "m__bed1", status: "normal" }],
+                        status: { room: "normal" },
+                    },
+                    {
+                        id: "unmonitored",
+                        type: "patient",
+                        beds: [{ id: "u__bed1", zoneId: "u__bed1", patient: { name: "환자B" } }],
+                        zones: [{ id: "u__bed1", status: "normal" }],
+                        status: { room: "unmonitored" },
+                    },
+                ],
+            },
+        ];
+
+        const stats = getMonitoringStats(floors, [], "connected");
+
+        // 센서 없음 방의 환자(환자B)는 관제 중으로 집계되지 않아야 한다.
+        expect(stats.monitoredPatients).toBe(1);
     });
 });
 

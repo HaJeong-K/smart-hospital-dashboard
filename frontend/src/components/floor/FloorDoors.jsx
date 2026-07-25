@@ -1,11 +1,9 @@
 import { getDoorGeometry } from "../../utils/structureGeometry";
 
-// 문 색상 — 벽/사각형 벽과 같은 회색(#6b7280, WallLayer.jsx 참고)으로 통일했다
-// (Floor Editor의 DoorLayer.jsx와 동일하게 맞춤).
-const DOOR_COLOR = "#6b7280";
-
 // 관제 화면(Monitoring)에서 문을 그대로 보여주는 읽기 전용 레이어 — 편집 기능은
-// components/editor/DoorLayer.jsx(Floor Editor 전용)에 있다.
+// components/editor/DoorLayer.jsx(Floor Editor 전용)에 있다. 색은 벽(FloorWalls.jsx)과
+// 같은 CSS 변수(--wall-color)를 써서 테마 전환 시 같이 바뀐다 — 예전에는 여기만
+// 하드코딩된 헥스값이라 다크 모드에서 벽만 밝아지고 문은 그대로였다 (2026-07-25 피드백).
 function FloorDoors({ doors }) {
     if (!doors || doors.length === 0) return null;
 
@@ -18,7 +16,7 @@ function FloorDoors({ doors }) {
                         key={door.id}
                         d={glyphPath}
                         fill="none"
-                        stroke={DOOR_COLOR}
+                        stroke="var(--wall-color, #6b7280)"
                         strokeWidth="5"
                         strokeLinecap="round"
                         strokeLinejoin="round"

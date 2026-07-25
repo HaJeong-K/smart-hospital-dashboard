@@ -16,6 +16,9 @@ function SensorOverlay({ rooms, statusFilter }) {
                 rooms
 
                     .filter(room => !hasFilter || statusFilter.has(room.status.room))
+                    // "센서 없음"으로 지정한 방은 애초에 센서가 없다는 뜻이라 레이더 심볼
+                    // 자체를 표시하지 않는다 (2026-07-25 피드백).
+                    .filter(room => room.status.room !== "unmonitored")
 
                     .map(room=>(
 

@@ -39,7 +39,10 @@ function AlarmPanel() {
 
                     const Icon = ICONS[alarm.type] || TriangleAlert;
                     const statusKey = ALARM_TYPE_TO_STATUS[alarm.type] || "warning";
-                    const level = statusKey === "danger" ? "danger" : statusKey === "sensor" ? "sensor" : "warning";
+                    // statusKey를 그대로 카드 색상 클래스로 쓴다 — 예전엔 danger/sensor만 따로
+                    // 챙기고 나머지는 전부 warning(주황)으로 뭉뚱그려서, "움직임 없음"(inactive,
+                    // 원래 파랑)도 주황으로 잘못 표시됐다 (2026-07-25 피드백, 심각 #4).
+                    const level = statusKey;
 
                     return (
 

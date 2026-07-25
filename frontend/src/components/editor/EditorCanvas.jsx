@@ -1,12 +1,13 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Undo2, Redo2 } from "lucide-react";
 
 import PolygonLayer from "./PolygonLayer";
 import WallLayer from "./WallLayer";
 import DoorLayer from "./DoorLayer";
 import StructureLayer from "./StructureLayer";
 import GroupResizeHandles from "./GroupResizeHandles";
-import { createDrawnPatientRoom } from "../../data/floorsData";
-import { createWall, createDoor, findNearestWallPoint, createStructure } from "../../utils/structureGeometry";
+import { createDrawnRoom } from "../../data/floorsData";
+import { createWall, createDoor, findNearestWallPoint, createStructure, CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
 
 const GRID = 20;
 const WALL_ANGLE_STEP = Math.PI / 4; // 45도 단위로 스냅 — 대부분의 벽은 수평/수직/45도 대각선
@@ -39,11 +40,12 @@ function snapWallAngle(from, to) {
 }
 
 // zoom(%), grid(표시 여부), snap(격자 스냅 여부)는 상위(FloorEditor)의 툴바 상태와 동기화되는
-// "제어(controlled)" 값이다. undo/redo는 ref를 통해 상위 툴바 버튼에서도 호출할 수 있도록
-// forwardRef + useImperativeHandle로 노출한다.
+// "제어(controlled)" 값이다.
 // (이전에는 zoom/grid/snap props가 이 컴포넌트에서 아예 구독되지 않아 툴바 버튼이 캔버스에
-//  아무 영향을 주지 못했고, undo/redo 버튼도 console.log만 찍는 스텁이었다.)
-const EditorCanvas = forwardRef(function EditorCanvas(
+//  아무 영향을 주지 못했다.) undo/redo는 이 캔버스 내부(Auto Fit 왼쪽)에서만 트리거되므로
+// 더 이상 ref로 상위에 노출할 필요가 없다 — 헤더/툴바에 있던 중복 Undo/Redo를 정리하면서
+// forwardRef + useImperativeHandle도 함께 제거했다 (2026-07-25 피드백).
+function EditorCanvas(
     {
         background,
         rooms,
@@ -51,25 +53,24 @@ const EditorCanvas = forwardRef(function EditorCanvas(
         selectedRoom,
         setSelectedRoom,
         zoom = 100,
-        onZoomChange = () => {},
+        onZoomChange,
         grid = true,
         snap = false,
         drawMode = "rect",
         walls = [],
-        setWalls = () => {},
+        setWalls,
         doors = [],
-        setDoors = () => {},
+        setDoors,
         selectedWall = null,
-        setSelectedWall = () => {},
+        setSelectedWall,
         selectedDoor = null,
-        setSelectedDoor = () => {},
+        setSelectedDoor,
         structures = [],
-        setStructures = () => {},
+        setStructures,
         selectedStructure = null,
-        setSelectedStructure = () => {},
+        setSelectedStructure,
         groupSelect = false,
     },
-    ref,
 ) {
     const svgRef = useRef(null);
     const contentRef = useRef(null); // 좌표 변환 기준 — 아래 getSvgPoint 참고
@@ -88,6 +89,11 @@ const EditorCanvas = forwardRef(function EditorCanvas(
     const [wallDrawing, setWallDrawing] = useState(false);
     const [wallDraft, setWallDraft] = useState([]);
     const [wallPreviewPoint, setWallPreviewPoint] = useState(null);
+    // 지금 그리고 있는 벽 draft가 "벽"/"다각형 벽" 중 어느 도구로 시작됐는지 기록한다.
+    // finishWall이 완료 시점의 실시간 drawMode를 기준으로 열린/닫힌 도형을 판단하면,
+    // 그리는 도중 도구를 바꿨을 때 시작할 때와 다른 기준으로 마감돼 벽 모양이 깨질 수
+    // 있었다 (2026-07-25 피드백, 심각 #5).
+    const [wallDraftMode, setWallDraftMode] = useState(null);
 
     // 사각형 드래그 모드(draw.io 스타일) — 클릭한 지점(rectStartRef)에서 드래그해서
     // 놓은 지점까지를 사각형 미리보기(rectPreview)로 보여주다가, 마우스를 놓는 순간
@@ -96,6 +102,31 @@ const EditorCanvas = forwardRef(function EditorCanvas(
     const rectStartRef = useRef(null);
     const [rectPreview, setRectPreview] = useState(null);
     const MIN_RECT_SIZE = 8; // 캔버스 단위(1000x700 기준) — 실수로 클릭만 해도 방이 생기지 않도록
+
+    // 그리던 중간에 다른 도구로 바꾸면(완료/취소하지 않고) 이전 도구의 draft/미리보기가
+    // 새 도구 화면 위에 유령처럼 계속 남아있던 문제 — drawMode가 바뀐 걸 감지해서 렌더
+    // 중에 관련 상태를 전부 비운다. useEffect 대신 React가 권장하는 "prop이 바뀌면 렌더
+    // 중 state 조정" 패턴을 쓴다(이 프로젝트의 react-hooks/set-state-in-effect 규칙이
+    // useEffect 안의 setState 호출을 막기 때문 — 2026-07-25 피드백).
+    const [prevDrawMode, setPrevDrawMode] = useState(drawMode);
+    if (drawMode !== prevDrawMode) {
+        setPrevDrawMode(drawMode);
+        setDraft([]);
+        setDrawing(false);
+        setWallDraft([]);
+        setWallDrawing(false);
+        setWallPreviewPoint(null);
+        setWallDraftMode(null);
+        setRectPreview(null);
+    }
+
+    // rectStartRef는 state가 아니라 ref라 렌더 중에는 못 건드린다(react-hooks/refs) —
+    // 여기만 effect로 따로 뺀다. 이걸 안 지우면, rect 계열 도구(사각형/사각형벽/계단 등)로
+    // 드래그를 끝내지 않고 다른 rect 계열 도구로 바꿨을 때 mouseMove가 옛 시작점 기준으로
+    // 바로 미리보기 사각형을 띄우는 문제가 있었다.
+    useEffect(() => {
+        rectStartRef.current = null;
+    }, [drawMode]);
 
     const scale = zoom / 100;
     const setScalePercent = (percent) => onZoomChange(Math.max(20, Math.min(500, Math.round(percent))));
@@ -163,6 +194,38 @@ const EditorCanvas = forwardRef(function EditorCanvas(
     /* ===========================
        마우스 이벤트
     =========================== */
+    /* ===========================
+       선택(SELECTION) — 방/벽/문/구조물 중 하나를 선택하면 나머지 셋은 항상 선택 해제한다.
+       전에는 각 레이어가 자기 setSelectedX만 불러서, 방을 클릭한 뒤 벽을 클릭해도 방
+       선택이 안 풀려 여러 종류가 동시에 "선택됨" 상태가 될 수 있었다 — 이 상태에서 Delete를
+       누르면(우선순위상 room > wall > door > structure) 지우려던 게 아니라 엉뚱한 걸
+       지우는 사고로 이어졌다 (2026-07-25 피드백, 심각 #6).
+    =========================== */
+    const selectRoom = (room) => {
+        setSelectedRoom(room);
+        setSelectedWall(null);
+        setSelectedDoor(null);
+        setSelectedStructure(null);
+    };
+    const selectWall = (wall) => {
+        setSelectedWall(wall);
+        setSelectedRoom(null);
+        setSelectedDoor(null);
+        setSelectedStructure(null);
+    };
+    const selectDoor = (door) => {
+        setSelectedDoor(door);
+        setSelectedRoom(null);
+        setSelectedWall(null);
+        setSelectedStructure(null);
+    };
+    const selectStructure = (structure) => {
+        setSelectedStructure(structure);
+        setSelectedRoom(null);
+        setSelectedWall(null);
+        setSelectedDoor(null);
+    };
+
     const mouseDown = (e) => {
         // 스페이스바 드래그와 동일하게, Ctrl을 누른 채 좌클릭 드래그로도 화면을 이동할 수
         // 있다 — 확대된 상태에서 그리기 도구를 계속 켜둔 채로 바로 이동하고 싶다는 요청 반영.
@@ -185,9 +248,10 @@ const EditorCanvas = forwardRef(function EditorCanvas(
             return;
         }
 
-        if (drawMode === "wall") {
+        if (drawMode === "wall" || drawMode === "wallPolygon") {
             const last = wallDraft[wallDraft.length - 1];
             const target = last && !e.shiftKey ? snapWallAngle(last, p) : p;
+            if (wallDraft.length === 0) setWallDraftMode(drawMode);
             setWallDraft((prev) => [...prev, target]);
             setWallDrawing(true);
             return;
@@ -201,7 +265,7 @@ const EditorCanvas = forwardRef(function EditorCanvas(
             if (!nearest) return; // 벽이 하나도 없으면 문을 놓을 수 없다
             const door = createDoor(nearest.x, nearest.y, nearest.angle);
             setDoors((prev) => [...prev, door]);
-            setSelectedDoor(door);
+            selectDoor(door);
             return;
         }
 
@@ -224,9 +288,14 @@ const EditorCanvas = forwardRef(function EditorCanvas(
             });
         }
 
-        if (drawMode === "wall" && wallDraft.length > 0) {
+        if ((drawMode === "wall" || drawMode === "wallPolygon") && wallDraft.length > 0) {
+            // mouseDown이 실제로 점을 찍을 때는 snapPoint(격자 스냅)를 먼저 적용한 좌표를
+            // 쓰는데, 미리보기 선은 원본 좌표(p)를 그대로 써서 Snap이 켜져 있으면 찍히는
+            // 순간 위치가 미리보기와 살짝 다르게 튀는 문제가 있었다 — 동일하게 맞춘다
+            // (2026-07-25 피드백).
             const last = wallDraft[wallDraft.length - 1];
-            setWallPreviewPoint(e.shiftKey ? p : snapWallAngle(last, p));
+            const sp = snapPoint(p);
+            setWallPreviewPoint(e.shiftKey ? sp : snapWallAngle(last, sp));
         }
 
         if (!panning) return;
@@ -243,9 +312,9 @@ const EditorCanvas = forwardRef(function EditorCanvas(
     };
 
     // 사각형 드래그를 마치는 순간(mouseup) 미리보기 크기 그대로 방을 생성한다.
-    // 기존 폴리곤 방 생성(finishPolygon)과 동일하게 createDrawnPatientRoom을 재사용해
-    // room 데이터 구조(beds/zones/sensors)는 그대로 맞춰준다 — 유형/병상 수는 생성 후
-    // 우측 Room Property 패널에서 바꾸면 된다.
+    // 기존 폴리곤 방 생성(finishPolygon)과 동일하게 createDrawnRoom을 재사용해
+    // room 데이터 구조(beds/zones/sensors)는 그대로 맞춰준다 — 기본값은 "병실 아님"이고,
+    // 진짜 병실이면 우측 Room Property 패널 맨 위 "구역 유형" 드롭다운에서 바꾸면 된다.
     // (mouseUp에 직접 인라인한다 — 별도 헬퍼로 분리하면 이벤트 핸들러에서만 호출되는
     // 함수라는 걸 정적 분석기가 추적하지 못해, 내부의 Date.now() 호출을 "렌더 중 호출될
     // 수도 있는 불순 함수"로 오탐하는 문제가 있었다.)
@@ -268,8 +337,8 @@ const EditorCanvas = forwardRef(function EditorCanvas(
             [x + w, y + h],
             [x, y + h],
         ].map(([px, py]) => [
-            Math.max(0, Math.min(1, px / 1000)),
-            Math.max(0, Math.min(1, py / 700)),
+            Math.max(0, Math.min(1, px / CANVAS_W)),
+            Math.max(0, Math.min(1, py / CANVAS_H)),
         ]);
 
         if (drawMode === "wallRect") {
@@ -283,7 +352,7 @@ const EditorCanvas = forwardRef(function EditorCanvas(
             ];
             const newWalls = segments.map((points) => createWall(points));
             setWalls((prev) => [...prev, ...newWalls]);
-            setSelectedWall(newWalls[0]);
+            selectWall(newWalls[0]);
             return;
         }
 
@@ -292,18 +361,21 @@ const EditorCanvas = forwardRef(function EditorCanvas(
             // 사각형으로 그리듯 드래그하지만 zones/beds/sensors/status는 갖지 않는다.
             const structure = createStructure(drawMode, corners);
             setStructures((prev) => [...prev, structure]);
-            setSelectedStructure(structure);
+            selectStructure(structure);
             return;
         }
 
         // mouseUp은 실제 마우스 이벤트에서만 호출되는 이벤트 핸들러라 렌더 중에는 절대
-        // 실행되지 않는다(finishPolygon과 동일 패턴).
+        // 실행되지 않는다(finishPolygon과 동일 패턴) — forwardRef를 걷어내면서(Undo/Redo를
+        // ref로 노출할 필요가 없어짐, 2026-07-25 피드백) 정적 분석기가 이 함수를 컴포넌트
+        // 본문으로 다시 오탐하기 시작해 아래 줄에만 예외 처리한다.
+        // eslint-disable-next-line react-hooks/purity
         const id = `room-${Date.now()}`;
-        const room = createDrawnPatientRoom(id, `${rooms.length + 101}`, corners);
+        const room = createDrawnRoom(id, `${rooms.length + 101}`, corners);
 
         pushHistory();
         setRooms((prev) => [...prev, room]);
-        setSelectedRoom(room);
+        selectRoom(room);
     };
 
     const wheel = (e) => {
@@ -339,9 +411,6 @@ const EditorCanvas = forwardRef(function EditorCanvas(
         setRooms(redoStack.current.pop());
     };
 
-    // 상위 툴바(FloorEditor > EditorToolbar)의 Undo/Redo 버튼에서 호출할 수 있도록 노출
-    useImperativeHandle(ref, () => ({ undo, redo }));
-
     /* ===========================
        폴리곤 그리기
     =========================== */
@@ -349,15 +418,15 @@ const EditorCanvas = forwardRef(function EditorCanvas(
         if (draft.length < 3) return;
 
         const id = `room-${Date.now()}`;
-        const room = createDrawnPatientRoom(
+        const room = createDrawnRoom(
             id,
             `${rooms.length + 101}`,
-            draft.map((point) => [point.x / 1000, point.y / 700]),
+            draft.map((point) => [point.x / CANVAS_W, point.y / CANVAS_H]),
         );
 
         pushHistory();
         setRooms((prev) => [...prev, room]);
-        setSelectedRoom(room);
+        selectRoom(room);
         setDraft([]);
         setDrawing(false);
     };
@@ -374,22 +443,32 @@ const EditorCanvas = forwardRef(function EditorCanvas(
 
     /* ===========================
        벽 그리기 (방과 달리 zones/beds가 없는 열린 선)
+       — drawMode "wallPolygon"이면 다각형 방(finishPolygon)처럼 점을 찍고 완료할 때
+       마지막 점을 첫 점으로 다시 이어붙여 닫힌 도형으로 만든다. WallLayer는 이미
+       points 배열 길이에 상관없이(2점이든 N점이든) 하나의 <polyline>로 그리므로,
+       벽 세그먼트를 여러 개로 쪼갤 필요 없이 닫힌 점 목록 하나만 만들면 된다.
     =========================== */
     const finishWall = () => {
-        if (wallDraft.length < 2) return;
+        // 실시간 drawMode가 아니라 이 draft가 "시작될 때" 어떤 도구였는지(wallDraftMode)를
+        // 기준으로 판단한다 — 그려지는 도중 도구가 바뀌어도 처음 의도한 모양(열린 선/닫힌
+        // 도형)대로 마감된다 (2026-07-25 피드백, 심각 #5).
+        const isPolygon = (wallDraftMode ?? drawMode) === "wallPolygon";
+        if (wallDraft.length < (isPolygon ? 3 : 2)) return;
 
-        const points = wallDraft.map((point) => [
-            Math.max(0, Math.min(1, point.x / 1000)),
-            Math.max(0, Math.min(1, point.y / 700)),
+        const draftPoints = isPolygon ? [...wallDraft, wallDraft[0]] : wallDraft;
+        const points = draftPoints.map((point) => [
+            Math.max(0, Math.min(1, point.x / CANVAS_W)),
+            Math.max(0, Math.min(1, point.y / CANVAS_H)),
         ]);
 
         const wall = createWall(points);
 
         setWalls((prev) => [...prev, wall]);
-        setSelectedWall(wall);
+        selectWall(wall);
         setWallDraft([]);
         setWallDrawing(false);
         setWallPreviewPoint(null);
+        setWallDraftMode(null);
     };
 
     /* ===========================
@@ -397,26 +476,26 @@ const EditorCanvas = forwardRef(function EditorCanvas(
     =========================== */
     const gridLines = useMemo(() => {
         const lines = [];
-        for (let x = 0; x <= 1000; x += GRID) {
+        for (let x = 0; x <= CANVAS_W; x += GRID) {
             lines.push(
                 <line
                     key={`v-${x}`}
                     x1={x}
                     y1="0"
                     x2={x}
-                    y2="700"
+                    y2={CANVAS_H}
                     stroke="#d1d5db"
                     strokeOpacity=".2"
                 />
             );
         }
-        for (let y = 0; y <= 700; y += GRID) {
+        for (let y = 0; y <= CANVAS_H; y += GRID) {
             lines.push(
                 <line
                     key={`h-${y}`}
                     x1="0"
                     y1={y}
-                    x2="1000"
+                    x2={CANVAS_W}
                     y2={y}
                     stroke="#d1d5db"
                     strokeOpacity=".2"
@@ -478,7 +557,7 @@ const EditorCanvas = forwardRef(function EditorCanvas(
        DOUBLE CLICK -> 폴리곤 완료
     =========================== */
     const doubleClick = () => {
-        if (drawMode === "wall") finishWall();
+        if (drawMode === "wall" || drawMode === "wallPolygon") finishWall();
         else finishPolygon();
     };
 
@@ -494,6 +573,7 @@ const EditorCanvas = forwardRef(function EditorCanvas(
                         {drawMode === "polygon" && "점을 찍어 방 생성"}
                         {drawMode === "wall" && "점을 찍어 벽 생성 (더블클릭 완료, 45도 자동 정렬 · Shift로 자유 각도)"}
                         {drawMode === "wallRect" && "드래그하여 사각형 벽(4변) 생성"}
+                        {drawMode === "wallPolygon" && "점을 찍어 다각형 벽 생성 (더블클릭 완료 시 자동으로 닫힘, 45도 자동 정렬 · Shift로 자유 각도)"}
                         {drawMode === "door" && (walls.length === 0 ? "먼저 벽을 그려주세요" : "벽 위를 클릭하면 문 생성")}
                         {drawMode === "stairs" && "드래그하여 계단 심볼 생성"}
                         {drawMode === "elevator" && "드래그하여 엘리베이터 심볼 생성"}
@@ -505,7 +585,7 @@ const EditorCanvas = forwardRef(function EditorCanvas(
                     <span>Walls {walls.length}</span>
                     <span>Doors {doors.length}</span>
                     {drawMode === "polygon" && <span>Draft {draft.length}</span>}
-                    {drawMode === "wall" && <span>Draft {wallDraft.length}</span>}
+                    {(drawMode === "wall" || drawMode === "wallPolygon") && <span>Draft {wallDraft.length}</span>}
                     <span>Grid {grid ? "ON" : "OFF"}</span>
                     <span>Snap {snap ? "ON" : "OFF"}</span>
                     <span>X {mouse.x.toFixed(0)}</span>
@@ -513,11 +593,13 @@ const EditorCanvas = forwardRef(function EditorCanvas(
                 </div>
 
                 <div className="editor-buttons">
-                    <button className="toolbar-btn" onClick={undo}>
-                        Undo
+                    {/* Undo/Redo — 헤더/툴바 세 곳에 중복돼 있던 걸 여기 하나(원래 있던 자리,
+                        Auto Fit 왼쪽)로 정리했다. 텍스트 없이 아이콘(심볼)만 (2026-07-25 피드백). */}
+                    <button className="toolbar-btn" onClick={undo} title="실행 취소">
+                        <Undo2 size={16} />
                     </button>
-                    <button className="toolbar-btn" onClick={redo}>
-                        Redo
+                    <button className="toolbar-btn" onClick={redo} title="다시 실행">
+                        <Redo2 size={16} />
                     </button>
                     <button className="toolbar-btn" onClick={fitScreen}>
                         Auto Fit
@@ -527,9 +609,9 @@ const EditorCanvas = forwardRef(function EditorCanvas(
                             Polygon 완료
                         </button>
                     )}
-                    {drawMode === "wall" && (
+                    {(drawMode === "wall" || drawMode === "wallPolygon") && (
                         <button className="toolbar-btn" onClick={finishWall}>
-                            벽 완료
+                            {drawMode === "wallPolygon" ? "다각형 벽 완료" : "벽 완료"}
                         </button>
                     )}
                     <button className="toolbar-btn" onClick={cancelPolygon}>
@@ -541,7 +623,7 @@ const EditorCanvas = forwardRef(function EditorCanvas(
             <div className="editor-stage">
                 <svg
                     ref={svgRef}
-                    viewBox="0 0 1000 700"
+                    viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`}
                     className={`editor-svg ${
                         panning
                             ? "editor-svg--panning"
@@ -563,8 +645,8 @@ const EditorCanvas = forwardRef(function EditorCanvas(
                         {background && (
                             <image
                                 href={background}
-                                width="1000"
-                                height="700"
+                                width={CANVAS_W}
+                                height={CANVAS_H}
                                 preserveAspectRatio="none"
                             />
                         )}
@@ -575,14 +657,14 @@ const EditorCanvas = forwardRef(function EditorCanvas(
                             walls={walls}
                             selectedWall={selectedWall}
                             setWalls={setWalls}
-                            setSelectedWall={setSelectedWall}
+                            setSelectedWall={selectWall}
                         />
 
                         {/* DOORS */}
                         <DoorLayer
                             doors={doors}
                             selectedDoor={selectedDoor}
-                            setSelectedDoor={setSelectedDoor}
+                            setSelectedDoor={selectDoor}
                         />
 
                         {/* STRUCTURES — 계단/엘리베이터(문처럼 순수 심볼, 방과 무관) */}
@@ -591,7 +673,7 @@ const EditorCanvas = forwardRef(function EditorCanvas(
                             rooms={rooms}
                             selectedStructure={selectedStructure}
                             setStructures={setStructures}
-                            setSelectedStructure={setSelectedStructure}
+                            setSelectedStructure={selectStructure}
                         />
 
                         {/* ROOM POLYGON */}
@@ -600,7 +682,7 @@ const EditorCanvas = forwardRef(function EditorCanvas(
                             structures={structures}
                             selectedRoom={selectedRoom}
                             setRooms={setRooms}
-                            setSelectedRoom={setSelectedRoom}
+                            setSelectedRoom={selectRoom}
                         />
 
                         {/* DRAWING */}
@@ -635,7 +717,9 @@ const EditorCanvas = forwardRef(function EditorCanvas(
                             </>
                         )}
 
-                        {/* 벽 그리기 중 미리보기 — 방 draft와 달리 닫힌 도형이 아니라 열린 선 */}
+                        {/* 벽 그리기 중 미리보기 — 일반 "벽"은 닫힌 도형이 아닌 열린 선이지만,
+                            "다각형 벽"은 완료 시 자동으로 닫히므로 마지막 점→첫 점 구간도
+                            흐리게 미리 보여준다. */}
                         {wallDraft.length > 0 && (
                             <>
                                 <polyline
@@ -645,6 +729,18 @@ const EditorCanvas = forwardRef(function EditorCanvas(
                                     strokeLinecap="square"
                                     points={wallDraft.map((p) => `${p.x},${p.y}`).join(" ")}
                                 />
+                                {drawMode === "wallPolygon" && wallDraft.length > 1 && (
+                                    <line
+                                        x1={wallDraft[wallDraft.length - 1].x}
+                                        y1={wallDraft[wallDraft.length - 1].y}
+                                        x2={wallDraft[0].x}
+                                        y2={wallDraft[0].y}
+                                        stroke="#6b7280"
+                                        strokeWidth="6"
+                                        strokeDasharray="4"
+                                        opacity="0.5"
+                                    />
+                                )}
                                 {wallDraft.map((point, index) => (
                                     <circle
                                         key={index}
@@ -681,16 +777,18 @@ const EditorCanvas = forwardRef(function EditorCanvas(
                             />
                         )}
 
-                        {/* 전체 선택 — 배치도 전체(방+벽+문)를 감싸는 모서리 핸들. 드래그하면
+                        {/* 전체 선택 — 배치도 전체(방+벽+문+구조물)를 감싸는 모서리 핸들. 드래그하면
                             반대쪽 모서리를 고정점 삼아 전체가 비율대로 확대/축소된다. */}
                         {groupSelect && (
                             <GroupResizeHandles
                                 rooms={rooms}
                                 walls={walls}
                                 doors={doors}
+                                structures={structures}
                                 setRooms={setRooms}
                                 setWalls={setWalls}
                                 setDoors={setDoors}
+                                setStructures={setStructures}
                             />
                         )}
                     </g>
@@ -709,6 +807,6 @@ const EditorCanvas = forwardRef(function EditorCanvas(
             </div>
         </div>
     );
-});
+}
 
 export default EditorCanvas;

@@ -9,7 +9,7 @@ import {
 
 import { useDashboardStore } from "../../store/useDashboardStore";
 import { formatTime } from "../../utils/stats";
-import { RESOLUTION_LABEL } from "../../data/floorsData";
+import { RESOLUTION_LABEL, ALARM_TYPE_TO_STATUS } from "../../data/floorsData";
 
 const TYPE_ICON = { fall: ShieldAlert, breath: HeartPulse, inactivity: MoonStar, sensor: Radar };
 const RESOLUTION_ICON = { confirmed: CircleCheckBig, false_alarm: XCircle };
@@ -40,9 +40,12 @@ function EventTimeline() {
                         ? (RESOLUTION_ICON[event.resolution] || CircleCheckBig)
                         : (TYPE_ICON[event.type] || ShieldAlert);
 
+                    // 발생(occurred) 이벤트는 ALARM_TYPE_TO_STATUS를 그대로 쓴다 — 예전엔
+                    // danger/sensor만 따로 챙기고 나머지(inactivity 포함)를 전부 warning으로
+                    // 뭉뚱그려서 "움직임 없음"도 주황으로 잘못 표시됐다 (2026-07-25 피드백, 심각 #4).
                     const cssType = isResolved
                         ? (RESOLUTION_CSS[event.resolution] || "success")
-                        : (event.type === "fall" ? "danger" : event.type === "sensor" ? "sensor" : "warning");
+                        : (ALARM_TYPE_TO_STATUS[event.type] || "warning");
 
                     const title = isResolved
                         ? `${event.floorName} ${event.roomNo} ${event.zoneLabel} — ${RESOLUTION_LABEL[event.resolution]}`

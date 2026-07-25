@@ -1,8 +1,9 @@
 import { getDoorGeometry } from "../../utils/structureGeometry";
 
-// 모니터링 화면(FloorDoors.jsx)과 동일한 색상 — 벽/사각형 벽과 같은 회색(#6b7280,
-// WallLayer.jsx 참고)으로 통일했다. 선택 시에만 파란색으로 바뀐다.
-const DOOR_COLOR = "#6b7280";
+// 모니터링 화면(FloorDoors.jsx)과 동일하게 --wall-color CSS 변수를 쓴다(벽/사각형 벽과
+// 통일, 2026-07-25 피드백 — 예전엔 하드코딩된 헥스값이라 다크 모드에서 안 밝아졌다).
+// 선택 시에만 파란색으로 바뀐다.
+const DOOR_COLOR = "var(--wall-color, #6b7280)";
 const DOOR_COLOR_ACTIVE = "#3b82f6";
 
 // 문은 항상 벽 위에 스냅되어 생성되므로(EditorCanvas의 door 모드 참고), 방/벽과 달리

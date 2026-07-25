@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
     UserRound,
     HeartPulse,
     Activity,
     CheckCircle2,
     XCircle,
-    Pencil,
     ShieldAlert,
     Maximize2,
+    ChevronRight,
+    ChevronDown,
 } from "lucide-react";
 
 import { useDashboardStore } from "../../store/useDashboardStore";
@@ -15,79 +16,30 @@ import { mockVitals } from "../../utils/stats";
 import { STATUS_META } from "../../data/floorsData";
 import PatientDetailModal from "./PatientDetailModal";
 
-function BedEditForm({ floorId, roomId, bed, onDone }) {
-    const updateBedPatient = useDashboardStore((s) => s.updateBedPatient);
-    const [name, setName] = useState(bed.patient?.name || "");
-    const [age, setAge] = useState(bed.patient?.age || "");
-    const [history, setHistory] = useState(bed.patient?.history || "");
-    const [currentSymptom, setCurrentSymptom] = useState(bed.patient?.currentSymptom || "");
-
-    const save = () => {
-        updateBedPatient(floorId, roomId, bed.id, {
-            name,
-            age: Number(age) || 0,
-            history,
-            currentSymptom,
-        });
-        onDone();
-    };
-
-    const discharge = () => {
-        if (!window.confirm(`${bed.label} 환자를 퇴실 처리하시겠습니까?`)) return;
-        updateBedPatient(floorId, roomId, bed.id, null);
-        onDone();
-    };
-
-    return (
-        <div className="patient-card">
-            <div className="patient-edit-row">
-                <input placeholder="환자명" value={name} onChange={(e) => setName(e.target.value)} />
-                <input
-                    placeholder="나이"
-                    type="number"
-                    style={{ width: 60 }}
-                    value={age}
-                    onChange={(e) => setAge(e.target.value)}
-                />
-            </div>
-            <textarea
-                className="patient-note-input"
-                rows={2}
-                placeholder="과거 병력"
-                value={history}
-                onChange={(e) => setHistory(e.target.value)}
-                style={{ marginTop: 8 }}
-            />
-            <textarea
-                className="patient-note-input"
-                rows={2}
-                placeholder="현재 증상"
-                value={currentSymptom}
-                onChange={(e) => setCurrentSymptom(e.target.value)}
-                style={{ marginTop: 8 }}
-            />
-            <div className="patient-actions">
-                <button className="toolbar-btn primary" onClick={save}>저장</button>
-                {bed.patient && <button className="toolbar-btn danger" onClick={discharge}>퇴실</button>}
-                <button className="toolbar-btn" onClick={onDone}>취소</button>
-            </div>
-        </div>
-    );
-}
-
 function PatientPanel({ floorId, room }) {
     const resolveAllForRoom = useDashboardStore((s) => s.resolveAllForRoom);
     const alarms = useDashboardStore((s) => s.alarms);
     const floors = useDashboardStore((s) => s.hospital.floors);
-    const [editingBedId, setEditingBedId] = useState(null);
     // 확대 아이콘 — 예전에는 "환자 관리" 탭으로 이동시켰지만, 대시보드를 벗어나지 않도록
     // 같은 상세 모달(PatientDetailModal)을 Monitoring 화면 위에 그대로 띄운다.
     const [showDetail, setShowDetail] = useState(false);
+    // 병상 목록 — 침대 번호와 환자명이 서로 다른 줄에 떨어져 있어 침대와 환자 정보가
+    // 분리돼 보인다는 피드백에 따라, 한 줄 요약(> 아이콘 + 침대 + 환자명)만 기본으로
+    // 보여주고 클릭하면 그 아래에 상세(활력징후/누적 횟수/특이사항)가 펼쳐지도록 한다
+    // (2026-07-25 피드백). 다인실일수록 항상 펼쳐진 상세가 너무 길어지는 문제도 같이 줄어든다.
+    const [expandedBedId, setExpandedBedId] = useState(null);
 
-    useEffect(() => {
-        setEditingBedId(null);
+    // 환자 배정/수정/퇴실은 실시간 대응이 아니라 행정 작업이라 호실별 관리로 옮겼다
+    // (2026-07-25 피드백) — Monitoring은 조회 + 알람 확인/해제까지만 담당한다.
+    // 방을 바꾸면 펼침/모달 상태를 초기화한다 — useEffect 대신 React가 권장하는 "prop이
+    // 바뀌면 렌더 중 state 조정" 패턴을 쓴다(이 프로젝트의 react-hooks/set-state-in-effect
+    // 규칙이 useEffect 안의 setState 호출을 막기 때문 — 2026-07-25 피드백).
+    const [prevRoomId, setPrevRoomId] = useState(room?.id);
+    if (room?.id !== prevRoomId) {
+        setPrevRoomId(room?.id);
         setShowDetail(false);
-    }, [room?.id]);
+        setExpandedBedId(null);
+    }
 
     if (!room) {
         // 이전에는 이 빈 상태(.patient-empty 및 하위 클래스들)에 대한 CSS가 전혀 없어서
@@ -110,6 +62,10 @@ function PatientPanel({ floorId, room }) {
     const roomAlarms = alarms.filter((a) => a.floorId === floorId && a.roomId === room.id);
     const occupied = isPatientRoom ? room.beds.filter((b) => b.patient).length : 0;
     const floor = floors.find((f) => f.id === floorId) || null;
+    // "대표 상태"를 센서 없음으로 지정하면 방 전체에 센서가 없다는 뜻이라, 개별 존의
+    // status 값(알람 이벤트로만 바뀌는 별개 필드라 이 지정과 무관하게 "정상"으로 남아있음)과
+    // 상관없이 이 방 안의 모든 존은 상태 색 원을 아예 표시하지 않는다 (2026-07-25 피드백).
+    const roomUnmonitored = room.status.room === "unmonitored";
 
     return (
         <div className="patient-panel">
@@ -150,16 +106,28 @@ function PatientPanel({ floorId, room }) {
                 고정+overflow:hidden 이라 3번째 병상부터 화면에서 아예 잘려 보이지 않았음) */}
             <div className="patient-panel-body">
 
-                {/* 구역(zone)별 상태 — 병상/화장실 등 존 단위로 관리 */}
-                <div className="patient-card">
-                    {room.zones.map((zone) => (
-                        <div className="patient-row" key={zone.id}>
-                            <span className={`legend ${zone.status}`} />
-                            <span>{zone.label}</span>
-                            <strong>{STATUS_META[zone.status]?.label}</strong>
-                        </div>
-                    ))}
-                </div>
+                {/* 병실이 아닌 공용 구역도 침대/화장실/샤워장과 완전히 같은 한 줄 요약
+                    디자인(상태 색 원 + 이름)으로 보여준다 — 예전 긴 줄(.patient-row, 상태
+                    텍스트까지 풀어서 표시) 디자인이 여기만 남아있던 것을 통일했다
+                    (2026-07-25 피드백). */}
+                {!isPatientRoom && (
+                    <div className="patient-card patient-bed-card">
+                        {room.zones.map((zone) => (
+                            <div className="patient-bed-summary" key={zone.id}>
+                                {/* zone.status는 "unmonitored"가 될 수 없다(그 값은 room.status.room
+                                    에만 수동 지정됨) — roomUnmonitored 하나면 충분하다. */}
+                                {!roomUnmonitored && (
+                                    <span
+                                        className="patient-bed-status-dot"
+                                        title={STATUS_META[zone.status]?.label}
+                                        style={{ background: STATUS_META[zone.status]?.color }}
+                                    />
+                                )}
+                                <strong>{room.roomNo}</strong>
+                            </div>
+                        ))}
+                    </div>
+                )}
 
                 {roomAlarms.length > 0 && (
                     <div className="patient-card alarm-active">
@@ -186,35 +154,57 @@ function PatientPanel({ floorId, room }) {
                     </div>
                 )}
 
-                {isPatientRoom && room.beds.map((bed) => {
-                    const vitals = bed.patient ? mockVitals(bed.id, worstBedStatus(room, bed)) : null;
+                {/* 침대/화장실/샤워장 등 이 병실의 모든 존을 하나의 목록으로, 전부 같은
+                    한 줄 요약 디자인(라벨 + 오른쪽 상태 색 원)으로 보여준다 — 침대만
+                    클릭하면 아래에 상세(활력징후 등)가 펼쳐지고, 그 외 존은 상세 정보가
+                    없으므로 펼치는 화살표 없이 상태만 보여준다. 상태가 "센서 없음"이면
+                    애초에 센서가 없다는 뜻이라 색 원 자체를 붙이지 않는다 (2026-07-25 피드백). */}
+                {isPatientRoom && room.zones.map((zone) => {
+                    const bed = zone.kind === "bed" ? room.beds.find((b) => b.zoneId === zone.id) : null;
+                    const isExpanded = Boolean(bed) && expandedBedId === zone.id;
+                    const vitals = bed?.patient ? mockVitals(bed.id, zone.status) : null;
+
                     return (
-                        <div className="patient-card" key={bed.id}>
-                            <div className="patient-row" style={{ justifyContent: "space-between" }}>
-                                <strong>{bed.label}</strong>
-                                <button className="icon-button-sm" onClick={() => setEditingBedId(editingBedId === bed.id ? null : bed.id)}>
-                                    <Pencil size={13} />
-                                </button>
+                        <div className="patient-card patient-bed-card" key={zone.id}>
+                            <div
+                                className="patient-bed-summary"
+                                onClick={bed ? () => setExpandedBedId(isExpanded ? null : zone.id) : undefined}
+                                style={{ cursor: bed ? "pointer" : "default" }}
+                            >
+                                {!roomUnmonitored && (
+                                    <span
+                                        className="patient-bed-status-dot"
+                                        title={STATUS_META[zone.status]?.label}
+                                        style={{ background: STATUS_META[zone.status]?.color }}
+                                    />
+                                )}
+                                {bed && (isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />)}
+                                <strong>{zone.label}</strong>
+                                {bed && (
+                                    bed.patient ? (
+                                        <span>{bed.patient.name || "-"} ({bed.patient.age}세)</span>
+                                    ) : (
+                                        <span className="bed-vacant">공석</span>
+                                    )
+                                )}
                             </div>
 
-                            {editingBedId === bed.id ? (
-                                <BedEditForm floorId={floorId} roomId={room.id} bed={bed} onDone={() => setEditingBedId(null)} />
-                            ) : bed.patient ? (
-                                <>
-                                    <div className="patient-row"><span>환자명</span><strong>{bed.patient.name || "-"}</strong></div>
-                                    <div className="patient-row"><span>나이</span><strong>{bed.patient.age}세</strong></div>
-                                    <div className="patient-row"><HeartPulse size={14} /><span>심박수</span><strong>{vitals.heartRate} BPM</strong></div>
-                                    <div className="patient-row"><Activity size={14} /><span>호흡수</span><strong>{vitals.respRate} rpm</strong></div>
-                                    <div className="patient-row">
-                                        <span>누적 낙상 / 호흡이상</span>
-                                        <strong>{bed.patient.fallCount || 0}회 / {bed.patient.breathCount || 0}회</strong>
+                            {isExpanded && (
+                                bed.patient ? (
+                                    <div className="patient-bed-detail">
+                                        <div className="patient-row"><HeartPulse size={14} /><span>심박수</span><strong>{vitals.heartRate} BPM</strong></div>
+                                        <div className="patient-row"><Activity size={14} /><span>호흡수</span><strong>{vitals.respRate} rpm</strong></div>
+                                        <div className="patient-row">
+                                            <span>누적 낙상 / 호흡이상</span>
+                                            <strong>{bed.patient.fallCount || 0}회 / {bed.patient.breathCount || 0}회</strong>
+                                        </div>
+                                        {bed.patient.currentSymptom && (
+                                            <div className="patient-row"><span>특이사항</span><strong>{bed.patient.currentSymptom}</strong></div>
+                                        )}
                                     </div>
-                                    {bed.patient.currentSymptom && (
-                                        <div className="patient-row"><span>현재 증상</span><strong>{bed.patient.currentSymptom}</strong></div>
-                                    )}
-                                </>
-                            ) : (
-                                <div className="room-empty" style={{ padding: 10 }}>공석 · 환자를 배정하려면 편집을 누르세요</div>
+                                ) : (
+                                    <div className="room-empty" style={{ padding: 10 }}>공석 · 환자 배정은 호실별 관리에서 할 수 있습니다</div>
+                                )
                             )}
                         </div>
                     );
@@ -224,11 +214,6 @@ function PatientPanel({ floorId, room }) {
 
         </div>
     );
-}
-
-function worstBedStatus(room, bed) {
-    const zone = room.zones.find((z) => z.id === bed.zoneId);
-    return zone?.status || "normal";
 }
 
 export default PatientPanel;

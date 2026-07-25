@@ -9,11 +9,14 @@ import {
     TriangleAlert,
     SquarePen,
     Plus,
+    Pencil,
+    X,
 } from "lucide-react";
 
 import { useDashboardStore } from "../store/useDashboardStore";
-import { ROOM_TYPES, STATUS_META } from "../data/floorsData";
+import { ROOM_TYPES, STATUS_META, ZONE_KINDS } from "../data/floorsData";
 import { topRiskPatients } from "../utils/stats";
+import BedEditForm from "../components/patient/BedEditForm";
 
 // 호실별 관리 화면.
 // - 1인실/다인실을 포함한 병실뿐 아니라 화장실/복도/공용공간/대기실/처치실 등
@@ -31,6 +34,8 @@ function RoomsManager() {
     const resolveAllForRoom = useDashboardStore((s) => s.resolveAllForRoom);
     const alarms = useDashboardStore((s) => s.alarms);
     const addFloor = useDashboardStore((s) => s.addFloor);
+    const addZoneToRoom = useDashboardStore((s) => s.addZoneToRoom);
+    const removeZoneFromRoom = useDashboardStore((s) => s.removeZoneFromRoom);
 
     const [keyword, setKeyword] = useState("");
     // 예전에는 병실 유형(병실/공용화장실/복도 등)으로 필터링했는데, 화면 자체가 이미
@@ -38,6 +43,9 @@ function RoomsManager() {
     // 있도록 필터 기준을 층으로 변경한다 (T54).
     const [floorFilter, setFloorFilter] = useState("all");
     const [expandedId, setExpandedId] = useState(null);
+    // 환자 배정/수정/퇴실 — 모니터링(관제)이 아니라 여기(호실별 관리)가 담당한다
+    // (2026-07-25 피드백 — 모니터링은 실시간 조회/알람 대응만, 행정 작업은 여기로).
+    const [editingBedId, setEditingBedId] = useState(null);
 
     const handleAddFloor = () => {
         const id = addFloor();
@@ -68,7 +76,7 @@ function RoomsManager() {
             <div className="page-title">
                 <div>
                     <h1>호실별 관리</h1>
-                    <p>층별로 모든 병실/공용구역을 확인하고, 병실은 환자별 누적 낙상·호흡이상 횟수 순으로 정렬됩니다.</p>
+                    <p>층별로 모든 병실/공용구역을 확인하고, 병실은 환자별 누적 낙상·호흡이상 횟수 순으로 정렬됩니다. 병상을 펼쳐 환자를 배정·수정·퇴실 처리할 수 있습니다.</p>
                 </div>
                 <button className="toolbar-btn primary" onClick={handleAddFloor}>
                     <Plus size={16} /> 층 추가
@@ -107,7 +115,7 @@ function RoomsManager() {
                                 {(p.patient.history || p.patient.currentSymptom) && (
                                     <div className="top-risk-summary">
                                         {p.patient.currentSymptom && (
-                                            <p><span className="top-risk-summary__tag">현재 증상</span>{p.patient.currentSymptom}</p>
+                                            <p><span className="top-risk-summary__tag">특이사항</span>{p.patient.currentSymptom}</p>
                                         )}
                                         {p.patient.history && (
                                             <p><span className="top-risk-summary__tag">병력</span>{p.patient.history}</p>
@@ -170,6 +178,10 @@ function RoomsManager() {
                             const isOpen = expandedId === room.id;
                             const isPatientRoom = room.type === "patient";
                             const hasAlarm = alarms.some((a) => a.roomId === room.id && a.floorId === floor.id);
+                            // "대표 상태"를 센서 없음으로 지정하면, 개별 존의 status 값(알람
+                            // 이벤트로만 바뀌는 별개 필드)과 무관하게 이 방 안의 모든 존/침대는
+                            // 상태 색을 표시하지 않는다 (2026-07-25 피드백).
+                            const roomUnmonitored = status === "unmonitored";
 
                             // 누적 낙상*2 + 호흡이상 점수가 높은 환자가 위쪽에 오도록 정렬 (공석은 맨 뒤)
                             const rankedBeds = isPatientRoom
@@ -187,7 +199,10 @@ function RoomsManager() {
                                 <div key={room.id} className={`room-manage-item ${status}`}>
                                     <div
                                         className="room-manage-summary"
-                                        onClick={() => setExpandedId(isOpen ? null : room.id)}
+                                        onClick={() => {
+                                            setExpandedId(isOpen ? null : room.id);
+                                            setEditingBedId(null);
+                                        }}
                                     >
                                         <span className="room-status" style={{ background: STATUS_META[status]?.color }} />
                                         <BedDouble size={16} />
@@ -209,13 +224,34 @@ function RoomsManager() {
 
                                     {isOpen && (
                                         <div className="room-manage-detail">
+                                            {/* 병실은 침대를 아래 병상 목록에서 따로 보여주므로, 여기서는 화장실/
+                                                샤워장 등 침대 외 설비만 보여준다 — 병실이 아닌 공용 구역은 원래대로
+                                                zones 전체(보통 1개)를 그대로 보여준다. */}
                                             <div className="zone-grid">
-                                                {room.zones.map((zone) => (
-                                                    <div key={zone.id} className={`zone-tile ${zone.status}`}>
-                                                        <span>{zone.label}</span>
-                                                        <strong><span className={`legend ${zone.status}`} /> {STATUS_META[zone.status]?.label}</strong>
+                                                {(isPatientRoom ? room.zones.filter((z) => z.kind !== "bed") : room.zones).map((zone) => (
+                                                    <div key={zone.id} className={`zone-tile ${roomUnmonitored ? "unmonitored" : zone.status}`}>
+                                                        <div className="zone-tile-info">
+                                                            <span>{zone.label}</span>
+                                                            {roomUnmonitored ? (
+                                                                <strong>센서 없음</strong>
+                                                            ) : (
+                                                                <strong><span className={`legend ${zone.status}`} /> {STATUS_META[zone.status]?.label}</strong>
+                                                            )}
+                                                        </div>
+                                                        {isPatientRoom && (
+                                                            <button
+                                                                className="icon-button-sm zone-tile-remove-btn"
+                                                                title="이 구역 삭제"
+                                                                onClick={() => removeZoneFromRoom(floor.id, room.id, zone.id)}
+                                                            >
+                                                                <X size={12} />
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 ))}
+                                                {isPatientRoom && room.zones.every((z) => z.kind === "bed") && (
+                                                    <div className="zone-grid-empty">화장실/샤워장 등 침대 외 설비가 없습니다.</div>
+                                                )}
                                             </div>
 
                                             {hasAlarm && (
@@ -239,12 +275,15 @@ function RoomsManager() {
                                                 <div className="bed-rank-list">
                                                     {rankedBeds.map((bed) => {
                                                         const zone = room.zones.find((z) => z.id === bed.zoneId);
+                                                        const isEditing = editingBedId === bed.id;
                                                         return (
                                                             <div key={bed.id} className="bed-rank-row">
-                                                                <span
-                                                                    className="bed-status-dot"
-                                                                    style={{ background: STATUS_META[zone?.status || "normal"]?.color }}
-                                                                />
+                                                                {!roomUnmonitored && (
+                                                                    <span
+                                                                        className="bed-status-dot"
+                                                                        style={{ background: STATUS_META[zone?.status || "normal"]?.color }}
+                                                                    />
+                                                                )}
                                                                 <strong>{bed.label}</strong>
                                                                 {bed.patient ? (
                                                                     <>
@@ -256,16 +295,62 @@ function RoomsManager() {
                                                                         {(bed.patient.history || bed.patient.currentSymptom) && (
                                                                             <div className="bed-history-line">
                                                                                 {bed.patient.history && <>과거 병력: {bed.patient.history}. </>}
-                                                                                {bed.patient.currentSymptom && <>현재 증상: {bed.patient.currentSymptom}</>}
+                                                                                {bed.patient.currentSymptom && <>특이사항: {bed.patient.currentSymptom}</>}
                                                                             </div>
                                                                         )}
                                                                     </>
                                                                 ) : (
                                                                     <span className="bed-vacant">공석</span>
                                                                 )}
+
+                                                                <button
+                                                                    className="icon-button-sm bed-rank-edit-btn"
+                                                                    title={bed.patient ? "환자 정보 수정" : "환자 배정"}
+                                                                    onClick={() => setEditingBedId(isEditing ? null : bed.id)}
+                                                                >
+                                                                    <Pencil size={13} />
+                                                                </button>
+
+                                                                {/* 공석이고 병실에 남는 침대가 하나뿐이 아닐 때만 삭제 가능
+                                                                    — 환자 데이터 유실/빈 병실 방지 (removeZoneFromRoom 내부에도
+                                                                    같은 방어 로직이 있음, 2026-07-25 피드백). */}
+                                                                {!bed.patient && room.beds.length > 1 && (
+                                                                    <button
+                                                                        className="icon-button-sm bed-rank-remove-btn"
+                                                                        title="이 침대 삭제"
+                                                                        onClick={() => removeZoneFromRoom(floor.id, room.id, bed.zoneId)}
+                                                                    >
+                                                                        <X size={13} />
+                                                                    </button>
+                                                                )}
+
+                                                                {isEditing && (
+                                                                    <BedEditForm
+                                                                        floorId={floor.id}
+                                                                        roomId={room.id}
+                                                                        bed={bed}
+                                                                        onDone={() => setEditingBedId(null)}
+                                                                    />
+                                                                )}
                                                             </div>
                                                         );
                                                     })}
+
+                                                    {/* 이 병실이 실제로 갖춘 설비만큼만 직접 구성 — 침대/화장실/샤워장 등
+                                                        (ZONE_KINDS) 종류별로 추가 버튼을 보여준다. 화장실이 병실마다
+                                                        자동으로 끼워지던 걸 없애고 사용자가 선택하게 한다 (2026-07-25 피드백). */}
+                                                    <div className="zone-add-row">
+                                                        {Object.entries(ZONE_KINDS).map(([kind, meta]) => (
+                                                            <button
+                                                                key={kind}
+                                                                type="button"
+                                                                className="toolbar-btn zone-add-btn"
+                                                                onClick={() => addZoneToRoom(floor.id, room.id, kind)}
+                                                            >
+                                                                <Plus size={14} /> {meta.label} 추가
+                                                            </button>
+                                                        ))}
+                                                    </div>
                                                 </div>
                                             )}
                                         </div>

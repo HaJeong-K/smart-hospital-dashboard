@@ -1,7 +1,13 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import hospitalConfig from "../config/hospital.config";
-import { worstStatus, ALARM_TYPE_LABEL, ALARM_TYPE_TO_STATUS } from "../data/floorsData";
+import {
+    worstStatus,
+    ALARM_TYPE_LABEL,
+    ALARM_TYPE_TO_STATUS,
+    addZoneToRoom as applyAddZone,
+    removeZoneFromRoom as applyRemoveZone,
+} from "../data/floorsData";
 
 function uid(prefix = "id") {
     return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -88,6 +94,10 @@ export const useDashboardStore = create(
         (set, get) => ({
             hospital: buildInitialHospital(),
             selectedFloorId: "3F",
+            // Monitoring 화면에서 primary 옆에 나란히 보여줄 층. null이면 화면(Dashboard.jsx)이
+            // primary의 다음 층(없으면 이전 층)을 자동으로 고른다. 사용자가 직접 고르거나
+            // triggerAlarm이 알람 우선순위로 층을 바꿀 때 명시적으로 채워진다.
+            secondaryFloorId: null,
             connectionStatus: "connected",
             alarms: [], // 활성(미해제) 알람
             eventLog: [], // 발생/해제 이력 (알람 관리 화면용)
@@ -113,6 +123,7 @@ export const useDashboardStore = create(
             },
 
             setSelectedFloorId: (floorId) => set({ selectedFloorId: floorId }),
+            setSecondaryFloorId: (floorId) => set({ secondaryFloorId: floorId }),
 
             toggleConnection: () =>
                 set((s) => ({ connectionStatus: s.connectionStatus === "connected" ? "disconnected" : "connected" })),
@@ -169,6 +180,7 @@ export const useDashboardStore = create(
                     hospital: { ...s.hospital, floors: s.hospital.floors.filter((f) => f.id !== floorId) },
                     alarms: s.alarms.filter((a) => a.floorId !== floorId),
                     selectedFloorId: s.selectedFloorId === floorId ? (s.hospital.floors[0]?.id || null) : s.selectedFloorId,
+                    secondaryFloorId: s.secondaryFloorId === floorId ? null : s.secondaryFloorId,
                 }));
             },
 
@@ -199,6 +211,35 @@ export const useDashboardStore = create(
                               breathCount: 0,
                               ...patch,
                           };
+                    return { hospital };
+                });
+            },
+
+            // 병실에 존(침대/화장실/샤워장 등)을 하나 추가한다 — 예전에는 병실을 만들면
+            // 화장실이 무조건 자동으로 딸려왔는데, 실제 병원은 화장실이 없는 병실도 있고
+            // 샤워장 같은 다른 설비도 있어서 실제 배치와 맞지 않았다. 이제 호실별 관리에서
+            // 그 병실이 실제로 갖춘 설비만큼만 직접 구성한다 (2026-07-25 피드백). 별도
+            // 저장 단계 없이 바로 반영된다.
+            addZoneToRoom: (floorId, roomId, kind) => {
+                set((s) => {
+                    const hospital = cloneHospital(s.hospital);
+                    const found = findRoom(hospital, floorId, roomId);
+                    if (!found) return {};
+                    const updated = applyAddZone(found.room, kind);
+                    Object.assign(found.room, updated);
+                    return { hospital };
+                });
+            },
+
+            // 존을 하나 제거한다 — 침대는 공석이고 그 방의 마지막 침대가 아닐 때만 제거된다
+            // (removeZoneFromRoom 내부 방어 로직 참고).
+            removeZoneFromRoom: (floorId, roomId, zoneId) => {
+                set((s) => {
+                    const hospital = cloneHospital(s.hospital);
+                    const found = findRoom(hospital, floorId, roomId);
+                    if (!found) return {};
+                    const updated = applyRemoveZone(found.room, zoneId);
+                    Object.assign(found.room, updated);
                     return { hospital };
                 });
             },
@@ -236,7 +277,13 @@ export const useDashboardStore = create(
                     const z = f.room.zones.find((zz) => zz.id === zoneId);
                     z.status = status;
                     z.alarmType = type;
-                    f.room.status.room = worstStatus(f.room.zones);
+                    // "센서 없음"으로 수동 지정된 방은 애초에 센서가 없다는 뜻이라, zone 상태를
+                    // 기준으로 대표 상태를 다시 계산해서 덮어쓰면 안 된다 — 그렇지 않으면 Room
+                    // Property의 "저장 시 유지됨" 안내와 달리 알람이 한 번만 발생해도 수동
+                    // 지정이 조용히 풀려버린다 (2026-07-25 피드백, 심각 #2).
+                    if (f.room.status.room !== "unmonitored") {
+                        f.room.status.room = worstStatus(f.room.zones);
+                    }
 
                     // 낙상/호흡이상은 해당 침상에 배정된 환자의 누적 횟수를 증가시킨다
                     // (화장실 등 공용 존은 특정 환자에게 귀속시킬 수 없으므로 카운트하지 않음)
@@ -248,10 +295,20 @@ export const useDashboardStore = create(
                         }
                     }
 
+                    // 알람 발생 시 해당 층의 평면도를 우선순위(primary/왼쪽 큰 쪽)로 올린다
+                    // (2026-07-25 피드백 1번) — Monitoring 화면은 층을 최대 2개만 보여주므로,
+                    // 이미 보고 있던 층은 밀려나지 않고 secondary로 옮겨 계속 보이게 한다.
+                    const currentPrimaryId = s.selectedFloorId || h.floors[0]?.id || null;
+                    const floorPatch =
+                        floorId !== currentPrimaryId
+                            ? { selectedFloorId: floorId, secondaryFloorId: currentPrimaryId }
+                            : {};
+
                     return {
                         hospital: h,
                         alarms: [entry, ...s.alarms],
                         eventLog: [{ ...entry, action: "occurred", resolution: null }, ...s.eventLog].slice(0, MAX_LOG),
+                        ...floorPatch,
                     };
                 });
             },
@@ -264,6 +321,9 @@ export const useDashboardStore = create(
                 const candidates = [];
                 for (const floor of hospital.floors) {
                     for (const room of floor.rooms) {
+                        // "센서 없음"으로 지정한 방(센서 0개)에는 애초에 센서가 없다는
+                        // 뜻이므로 테스트 알람 대상에서도 제외한다 (2026-07-25 피드백).
+                        if (room.status.room === "unmonitored") continue;
                         for (const zone of room.zones) {
                             if (zone.status === "normal") {
                                 candidates.push({ floorId: floor.id, roomId: room.id, zoneId: zone.id });
@@ -296,7 +356,10 @@ export const useDashboardStore = create(
                                 zone.sensorErrorCount = (zone.sensorErrorCount || 0) + 1;
                             }
                         }
-                        found.room.status.room = worstStatus(found.room.zones);
+                        // triggerAlarm과 동일한 이유로 "센서 없음" 수동 지정은 유지한다.
+                        if (found.room.status.room !== "unmonitored") {
+                            found.room.status.room = worstStatus(found.room.zones);
+                        }
                     }
                     return {
                         hospital,
@@ -384,6 +447,7 @@ export const useDashboardStore = create(
                 set({
                     hospital: buildInitialHospital(),
                     selectedFloorId: "3F",
+                    secondaryFloorId: null,
                     connectionStatus: "connected",
                     alarms: [],
                     eventLog: [],
@@ -395,9 +459,31 @@ export const useDashboardStore = create(
         }),
         {
             name: "shcd-dashboard-v2",
+            version: 1,
+            // v0 → v1: 존(zone)에 kind("bed"/"toilet"/"shower" 등) 필드가 새로 생겼다
+            // (2026-07-25 피드백 — 화장실이 병실마다 자동으로 끼워지던 걸 없앰). 이미
+            // 브라우저에 저장된 옛 데이터는 이 필드가 없으므로, 침대 zoneId와 일치하면
+            // "bed", 그 외에는 병실이면 "toilet"(예전엔 항상 정확히 1개였음), 공용
+            // 구역이면 "area"로 채워 넣어 화면이 깨지지 않게 한다.
+            migrate: (persisted) => {
+                const floors = persisted?.hospital?.floors;
+                if (Array.isArray(floors)) {
+                    for (const floor of floors) {
+                        for (const room of floor.rooms || []) {
+                            const bedZoneIds = new Set((room.beds || []).map((b) => b.zoneId));
+                            for (const zone of room.zones || []) {
+                                if (zone.kind) continue;
+                                zone.kind = bedZoneIds.has(zone.id) ? "bed" : room.type === "patient" ? "toilet" : "area";
+                            }
+                        }
+                    }
+                }
+                return persisted;
+            },
             partialize: (s) => ({
                 hospital: s.hospital,
                 selectedFloorId: s.selectedFloorId,
+                secondaryFloorId: s.secondaryFloorId,
                 alarms: s.alarms,
                 eventLog: s.eventLog,
                 users: s.users,

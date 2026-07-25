@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
 
-const CANVAS_W = 1000;
-const CANVAS_H = 700;
-
-// 방(room.polygon) + 벽(wall.points) + 문(door.x/y) 전체를 감싸는 바운딩 박스(0~1 정규화).
-function getBoundingBox(rooms, walls, doors) {
+// 방(room.polygon) + 벽(wall.points) + 문(door.x/y) + 구조물(structure.polygon — 계단/
+// 엘리베이터/에스컬레이터) 전체를 감싸는 바운딩 박스(0~1 정규화). 구조물은 문처럼 방과
+// 무관한 순수 심볼이지만 방/벽과 같은 polygon 좌표 구조라, 방과 동일하게 다룬다
+// (예전엔 구조물이 빠져있어서 "전체 선택" 확대/축소 시 계단 등이 그대로 남아 어긋났다,
+// 2026-07-25 피드백).
+function getBoundingBox(rooms, walls, doors, structures) {
     const points = [];
     for (const room of rooms) points.push(...(room.polygon || []));
     for (const wall of walls) points.push(...(wall.points || []));
     for (const door of doors) points.push([door.x, door.y]);
+    for (const structure of structures) points.push(...(structure.polygon || []));
     if (points.length === 0) return null;
 
     const xs = points.map((p) => p[0]);
@@ -26,7 +29,7 @@ function getBoundingBox(rooms, walls, doors) {
 // 확대/축소된다(가로세로 따로 조절되지 않음 — 2026-07-22 피드백).
 // PolygonLayer/WallLayer와 동일하게 이 레이어 자체의 <g>에서 getScreenCTM()으로 좌표를
 // 변환해, EditorCanvas의 pan/zoom 상태와 무관하게 정확한 좌표를 얻는다.
-function GroupResizeHandles({ rooms, walls, doors, setRooms, setWalls, setDoors }) {
+function GroupResizeHandles({ rooms, walls, doors, structures, setRooms, setWalls, setDoors, setStructures }) {
     const groupRef = useRef(null);
     const [drag, setDrag] = useState(null);
 
@@ -42,7 +45,7 @@ function GroupResizeHandles({ rooms, walls, doors, setRooms, setWalls, setDoors 
 
         const handleMove = (e) => {
             const current = toLocalPoint(e.clientX, e.clientY);
-            const { anchor, startCorner, originalRooms, originalWalls, originalDoors } = drag;
+            const { anchor, startCorner, originalRooms, originalWalls, originalDoors, originalStructures } = drag;
 
             const startDist = Math.hypot(startCorner.x - anchor.x, startCorner.y - anchor.y);
             if (startDist === 0) return;
@@ -62,6 +65,9 @@ function GroupResizeHandles({ rooms, walls, doors, setRooms, setWalls, setDoors 
                     return { ...door, x, y };
                 }),
             );
+            setStructures(
+                originalStructures.map((structure) => ({ ...structure, polygon: structure.polygon.map(transformPoint) })),
+            );
         };
 
         const handleUp = () => setDrag(null);
@@ -75,7 +81,7 @@ function GroupResizeHandles({ rooms, walls, doors, setRooms, setWalls, setDoors 
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [drag]);
 
-    const box = getBoundingBox(rooms, walls, doors);
+    const box = getBoundingBox(rooms, walls, doors, structures);
     if (!box) return null;
 
     const corners = [
@@ -93,6 +99,7 @@ function GroupResizeHandles({ rooms, walls, doors, setRooms, setWalls, setDoors 
             originalRooms: JSON.parse(JSON.stringify(rooms)),
             originalWalls: JSON.parse(JSON.stringify(walls)),
             originalDoors: JSON.parse(JSON.stringify(doors)),
+            originalStructures: JSON.parse(JSON.stringify(structures)),
         });
     };
 

@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
+import { MapPinned } from "lucide-react";
 
 import { useDashboardStore } from "../store/useDashboardStore";
 
 import FloorCanvas from "../components/floor/FloorCanvas";
+import FloorLegend from "../components/dashboard/FloorLegend";
 
 import PatientPanel from "../components/patient/PatientPanel";
 import AlarmPanel from "../components/alarm/AlarmPanel";
@@ -42,6 +44,11 @@ function Dashboard() {
     const floors = useDashboardStore((s) => s.hospital.floors);
     const selectedFloorId = useDashboardStore((s) => s.selectedFloorId);
     const setSelectedFloorId = useDashboardStore((s) => s.setSelectedFloorId);
+    // 오른쪽에 보여줄 층 — 사용자가 직접 고르거나, 알람 발생 시 우선순위로 밀려난 이전
+    // primary 층이 여기 채워진다(triggerAlarm, 2026-07-25 피드백 1번). null이면 선택한
+    // 층의 다음 층(없으면 이전 층)을 기본값으로 자동 계산한다.
+    const secondaryFloorId = useDashboardStore((s) => s.secondaryFloorId);
+    const setSecondaryFloorId = useDashboardStore((s) => s.setSecondaryFloorId);
 
     // 상태 필터 — 다중 선택(체크박스). 빈 Set이면 필터링 없이 전체 표시.
     const [filters, setFilters] = useState(() => new Set());
@@ -50,10 +57,6 @@ function Dashboard() {
     // 선택한 방 — 층을 두 개 동시에 보여주므로, 어느 층의 방을 클릭했는지도 함께
     // 기억해야 한다(같은 roomId가 서로 다른 층에 존재할 수 있음).
     const [activeRoom, setActiveRoom] = useState(null); // { floorId, roomId }
-
-    // 오른쪽에 보여줄 층을 사용자가 직접 고른 적이 있으면 그 값을 우선한다 — 고른 적이
-    // 없으면(null) 선택한 층의 다음 층(없으면 이전 층)을 기본값으로 자동 계산한다.
-    const [manualSecondaryId, setManualSecondaryId] = useState(null);
 
     const toggleFilter = (key) => {
         setFilters((prev) => {
@@ -74,24 +77,30 @@ function Dashboard() {
     // 선택한 층 옆에 함께 보여줄 인접 층 — 배치도 영역이 한 층만 보여줄 때 남는 공간이
     // 많다는 피드백에 따라, 층 목록에서 선택한 층의 다음 층(없으면 이전 층)을 나란히
     // 표시한다. 층이 1개뿐이면 예전처럼 단일 배치도만 보여준다. 사용자가 오른쪽 배치도의
-    // 드롭다운으로 직접 층을 고르면(manualSecondaryId) 자동 계산 대신 그 선택을 따른다.
+    // 드롭다운으로 직접 고르거나 알람 우선순위로 채워진 값(secondaryFloorId)이 있으면
+    // 자동 계산 대신 그 선택을 따른다.
     const secondaryFloor = useMemo(() => {
         if (!primaryFloor || floors.length < 2) return null;
 
-        if (manualSecondaryId) {
-            const manual = floors.find((f) => f.id === manualSecondaryId && f.id !== primaryFloor.id);
+        if (secondaryFloorId) {
+            const manual = floors.find((f) => f.id === secondaryFloorId && f.id !== primaryFloor.id);
             if (manual) return manual;
         }
 
         const index = floors.findIndex((f) => f.id === primaryFloor.id);
         return floors[index + 1] || floors[index - 1] || null;
-    }, [floors, primaryFloor, manualSecondaryId]);
+    }, [floors, primaryFloor, secondaryFloorId]);
 
     const selectedRoom = useMemo(() => {
         if (!activeRoom) return null;
+        // 알람 발생으로 다른 층이 우선순위로 자동 전환되면(triggerAlarm), 선택해 두었던
+        // 방의 층이 화면에서 아예 사라질 수 있다 — 그 경우 정보 패널도 같이 비워서
+        // 지금 안 보이는 층의 방 정보가 계속 남아있지 않게 한다 (2026-07-25 피드백).
+        const isFloorVisible = activeRoom.floorId === primaryFloor?.id || activeRoom.floorId === secondaryFloor?.id;
+        if (!isFloorVisible) return null;
         const f = floors.find((f) => f.id === activeRoom.floorId);
         return f?.rooms.find((r) => r.id === activeRoom.roomId) || null;
-    }, [floors, activeRoom]);
+    }, [floors, activeRoom, primaryFloor, secondaryFloor]);
 
     const displayPrimary = useMemo(() => applySearch(primaryFloor, keyword), [primaryFloor, keyword]);
     const displaySecondary = useMemo(() => applySearch(secondaryFloor, keyword), [secondaryFloor, keyword]);
@@ -130,7 +139,7 @@ function Dashboard() {
                         setActiveRoom(null);
                     }}
                     onRightChange={(id) => {
-                        setManualSecondaryId(id);
+                        setSecondaryFloorId(id);
                         setActiveRoom(null);
                     }}
                 />
@@ -139,37 +148,57 @@ function Dashboard() {
             </TopToolbar>
 
             <div className="dashboard">
-                {displaySecondary ? (
-                    <div className="floor-canvas-row">
+                {/* 평면도(1~2개) + 선택한 병실 정보를 하나의 카드로 합친다 — 예전에는 평면도가
+                    카드 두 개로 따로 떨어져 있어 층마다 범례(색상 안내)가 중복 표시됐고,
+                    병실 정보는 별도 카드(Patient Information)로 분리돼 있었다. 범례는 이 카드의
+                    공용 헤더에서 한 번만 보여주고, 층 이름은 각 평면도 위 작은 라벨로 구분하며,
+                    선택한 병실 정보는 평면도 바로 아래에 이어서 보여준다 (2026-07-25 피드백). */}
+                <div className="floor-plans-card">
+                    <div className="floor-header">
+                        <h2>
+                            <MapPinned size={15} />
+                            스마트요양병원 평면도
+                        </h2>
+
+                        <FloorLegend />
+                    </div>
+
+                    {displaySecondary ? (
+                        <div className="floor-canvas-row">
+                            <FloorCanvas
+                                floor={displayPrimary}
+                                statusFilter={filters}
+                                onRoomClick={(room) => setActiveRoom({ floorId: primaryFloor.id, roomId: room.id })}
+                            />
+
+                            <FloorCanvas
+                                floor={displaySecondary}
+                                statusFilter={filters}
+                                onRoomClick={(room) => setActiveRoom({ floorId: secondaryFloor.id, roomId: room.id })}
+                            />
+                        </div>
+                    ) : (
                         <FloorCanvas
                             floor={displayPrimary}
                             statusFilter={filters}
                             onRoomClick={(room) => setActiveRoom({ floorId: primaryFloor.id, roomId: room.id })}
                         />
+                    )}
 
-                        <FloorCanvas
-                            floor={displaySecondary}
-                            statusFilter={filters}
-                            onRoomClick={(room) => setActiveRoom({ floorId: secondaryFloor.id, roomId: room.id })}
-                        />
+                    {/* 병실 클릭 정보 + 이벤트 이력을 평면도 카드 하단에 반반으로 나눠 보여준다
+                        — 그만큼 우측 Alarm 패널이 세로 공간을 전부 차지할 수 있게 된다
+                        (2026-07-25 피드백 — Alarm창을 더 크게). */}
+                    <div className="floor-plans-card__detail">
+                        <PatientPanel floorId={activeRoom?.floorId || primaryFloor.id} room={selectedRoom} />
+
+                        <EventTimeline />
                     </div>
-                ) : (
-                    <FloorCanvas
-                        floor={displayPrimary}
-                        statusFilter={filters}
-                        onRoomClick={(room) => setActiveRoom({ floorId: primaryFloor.id, roomId: room.id })}
-                    />
-                )}
+                </div>
 
-                {/* 우측 세로 패널(환자정보/알람/이벤트로그)이었던 3개를 배치도 하단에
-                    가로로 나란히 배치 — 화면 전체가 스크롤 없이 한 화면(뷰포트)에 고정되도록
-                    한다 (2026-07-22 피드백). */}
+                {/* 우측 세로 패널 — 이제 Alarm 하나만 남아 세로 공간 전체를 차지한다
+                    (2026-07-25 피드백). */}
                 <div className="bottom-panels">
-                    <PatientPanel floorId={activeRoom?.floorId || primaryFloor.id} room={selectedRoom} />
-
                     <AlarmPanel />
-
-                    <EventTimeline />
                 </div>
             </div>
         </>
