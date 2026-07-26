@@ -36,6 +36,7 @@ function RoomTooltip({ room, x, y, viewBox = DEFAULT_VIEW }) {
             y={boxY}
             width={BOX_W}
             height={height}
+            style={{ pointerEvents: "none" }}
         >
             <div className="room-tooltip">
 

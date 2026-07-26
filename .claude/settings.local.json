@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(npx vitest *)",
+      "Bash(git stash *)",
+      "Bash(node -e \"const icons = require\\('lucide-react'\\); const names=['BedDouble','Bath','ShowerHead','Sofa','Stethoscope','DoorOpen','Users','Armchair','MoveHorizontal','LayoutGrid','MapPin','Building2','Home','Waypoints']; names.forEach\\(n => console.log\\(n, typeof icons[n]\\)\\);\")",
+      "Bash(node -e \"const icons = require\\('./frontend/node_modules/lucide-react'\\); const names=['PieChart','CalendarDays','Timer','AlertOctagon','ScanSearch','BarChart3']; names.forEach\\(n => console.log\\(n, typeof icons[n]\\)\\);\")",
+      "Bash(node -e \"const icons = require\\('lucide-react'\\); const names=['PieChart','CalendarDays','Timer','AlertOctagon','ScanSearch','BarChart3']; names.forEach\\(n => console.log\\(n, typeof icons[n]\\)\\);\")",
+      "Bash(node -e ' *)",
+      "Bash(node -e \"require\\('fs'\\).readFileSync\\('src/styles/layout.css','utf8'\\); console.log\\('file readable, length:', require\\('fs'\\).statSync\\('src/styles/layout.css'\\).size\\)\")"
+    ]
+  }
+}

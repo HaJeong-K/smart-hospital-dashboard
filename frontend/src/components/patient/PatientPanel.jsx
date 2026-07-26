@@ -1,8 +1,6 @@
 import { useState } from "react";
 import {
     UserRound,
-    HeartPulse,
-    Activity,
     CheckCircle2,
     XCircle,
     ShieldAlert,
@@ -12,8 +10,7 @@ import {
 } from "lucide-react";
 
 import { useDashboardStore } from "../../store/useDashboardStore";
-import { mockVitals } from "../../utils/stats";
-import { STATUS_META } from "../../data/floorsData";
+import { STATUS_META, RESOLUTION_LABEL, bedCode } from "../../data/floorsData";
 import PatientDetailModal from "./PatientDetailModal";
 
 function PatientPanel({ floorId, room }) {
@@ -129,20 +126,31 @@ function PatientPanel({ floorId, room }) {
                     </div>
                 )}
 
+                {/* 발생 중인 알람 카드 — 예전에는 옅은 회색(text-secondary) 텍스트가 옅은
+                    분홍 배경 위에 그대로 얹혀 있어 대비가 낮고, "지금 이게 알람 목록"이라는
+                    맥락 설명 없이 구역명·유형만 바로 나열돼 가독성이 떨어졌다 (2026-07-26
+                    피드백). 헤더로 맥락을 밝히고, 각 알람을 구역명(진한 텍스트)·유형(강조 색)
+                    으로 분리해 대비를 높인 카드형 목록으로 바꿨다. */}
                 {roomAlarms.length > 0 && (
                     <div className="patient-card alarm-active">
-                        {roomAlarms.map((a) => (
-                            <div key={a.id} className="patient-row">
-                                <ShieldAlert size={18} />
-                                <span>{a.zoneLabel} · {a.typeLabel}</span>
-                            </div>
-                        ))}
+                        <div className="alarm-active__header">
+                            <ShieldAlert size={16} />
+                            <strong>발생 중인 알람 {roomAlarms.length}건</strong>
+                        </div>
+                        <div className="alarm-active__list">
+                            {roomAlarms.map((a) => (
+                                <div key={a.id} className="alarm-active__row">
+                                    <span className="alarm-active__zone">{a.zoneLabel}</span>
+                                    <span className="alarm-active__type">{a.typeLabel}</span>
+                                </div>
+                            ))}
+                        </div>
                         <div className="patient-actions">
                             <button
                                 className="alarm-resolve-btn confirm"
                                 onClick={() => resolveAllForRoom(floorId, room.id, "confirmed")}
                             >
-                                <CheckCircle2 size={14} /> 정상 해제
+                                <CheckCircle2 size={14} /> {RESOLUTION_LABEL.confirmed}
                             </button>
                             <button
                                 className="alarm-resolve-btn false"
@@ -156,13 +164,14 @@ function PatientPanel({ floorId, room }) {
 
                 {/* 침대/화장실/샤워장 등 이 병실의 모든 존을 하나의 목록으로, 전부 같은
                     한 줄 요약 디자인(라벨 + 오른쪽 상태 색 원)으로 보여준다 — 침대만
-                    클릭하면 아래에 상세(활력징후 등)가 펼쳐지고, 그 외 존은 상세 정보가
-                    없으므로 펼치는 화살표 없이 상태만 보여준다. 상태가 "센서 없음"이면
+                    클릭하면 아래에 상세(누적 낙상/호흡이상 횟수, 특이사항)가 펼쳐지고,
+                    그 외 존은 상세 정보가 없으므로 펼치는 화살표 없이 상태만 보여준다.
+                    심박수/호흡수는 실제로 연동할 센서가 없고 수기로 입력하기도 애매한
+                    수치라 표시하지 않는다 (2026-07-26 피드백). 상태가 "센서 없음"이면
                     애초에 센서가 없다는 뜻이라 색 원 자체를 붙이지 않는다 (2026-07-25 피드백). */}
                 {isPatientRoom && room.zones.map((zone) => {
                     const bed = zone.kind === "bed" ? room.beds.find((b) => b.zoneId === zone.id) : null;
                     const isExpanded = Boolean(bed) && expandedBedId === zone.id;
-                    const vitals = bed?.patient ? mockVitals(bed.id, zone.status) : null;
 
                     return (
                         <div className="patient-card patient-bed-card" key={zone.id}>
@@ -182,7 +191,7 @@ function PatientPanel({ floorId, room }) {
                                 <strong>{zone.label}</strong>
                                 {bed && (
                                     bed.patient ? (
-                                        <span>{bed.patient.name || "-"} ({bed.patient.age}세)</span>
+                                        <span>{bedCode(floorId, room.roomNo, bed.label)} ({bed.patient.age}세)</span>
                                     ) : (
                                         <span className="bed-vacant">공석</span>
                                     )
@@ -192,8 +201,6 @@ function PatientPanel({ floorId, room }) {
                             {isExpanded && (
                                 bed.patient ? (
                                     <div className="patient-bed-detail">
-                                        <div className="patient-row"><HeartPulse size={14} /><span>심박수</span><strong>{vitals.heartRate} BPM</strong></div>
-                                        <div className="patient-row"><Activity size={14} /><span>호흡수</span><strong>{vitals.respRate} rpm</strong></div>
                                         <div className="patient-row">
                                             <span>누적 낙상 / 호흡이상</span>
                                             <strong>{bed.patient.fallCount || 0}회 / {bed.patient.breathCount || 0}회</strong>

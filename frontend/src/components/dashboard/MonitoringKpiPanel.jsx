@@ -1,4 +1,4 @@
-import { Wind, Users, Radar, ShieldAlert } from "lucide-react";
+import { Users, Radar, ShieldAlert } from "lucide-react";
 
 import { useDashboardStore } from "../../store/useDashboardStore";
 import { getMonitoringStats } from "../../utils/stats";
@@ -21,9 +21,10 @@ function MonitoringKpiCard({ icon: Icon, tone, title, value, unit, desc }) {
     );
 }
 
-// "Monitoring" 탭(구 대시보드+모니터링 통합)의 핵심 KPI 5종.
+// "Monitoring" 탭(구 대시보드+모니터링 통합)의 핵심 KPI 3종.
 // 병원 전체의 실시간 상태를 한눈에 관제한다는 목적에 맞춰, 층별 배치도 위쪽에
-// 항상 고정으로 노출된다.
+// 항상 고정으로 노출된다. (평균 호흡수 카드는 실제 활력징후 시계열이 없어 의미 없는
+// 시뮬레이션 수치였기 때문에 제거함 — 2026-07-26 피드백)
 function MonitoringKpiPanel() {
     const floors = useDashboardStore((s) => s.hospital.floors);
     const eventLog = useDashboardStore((s) => s.eventLog);
@@ -39,14 +40,6 @@ function MonitoringKpiPanel() {
                 title="현재 관제 중 환자 수"
                 value={stats.monitoredPatients}
                 unit="명"
-            />
-
-            <MonitoringKpiCard
-                icon={Wind}
-                tone="primary"
-                title="평균 호흡수"
-                value={stats.monitoredPatients > 0 ? stats.avgRespRate.toFixed(1) : "-"}
-                unit="회/분"
             />
 
             <MonitoringKpiCard

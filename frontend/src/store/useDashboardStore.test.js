@@ -222,7 +222,7 @@ describe("movePatient", () => {
         // 3F/304는 3인실이고 세 번째 침상(304__bed3)이 시드 데이터상 공석이다.
         const store = useDashboardStore.getState();
         const sourceBed = store.hospital.floors.find((f) => f.id === "3F").rooms.find((r) => r.id === "301").beds[0];
-        const patientName = sourceBed.patient.name;
+        const patientId = sourceBed.patient.id;
 
         store.movePatient("3F", "301", sourceBed.id, "3F", "304", "304__bed3");
 
@@ -231,7 +231,7 @@ describe("movePatient", () => {
         const targetRoom = state.hospital.floors.find((f) => f.id === "3F").rooms.find((r) => r.id === "304");
 
         expect(sourceRoom.beds[0].patient).toBeNull();
-        expect(targetRoom.beds[2].patient.name).toBe(patientName);
+        expect(targetRoom.beds[2].patient.id).toBe(patientId);
     });
 
     it("대상 병상이 이미 차 있으면 이동하지 않는다", () => {

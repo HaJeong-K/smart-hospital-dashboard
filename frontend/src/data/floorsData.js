@@ -68,11 +68,29 @@ export const ALARM_TYPE_LABEL = {
     sensor: "센서 오류",
 };
 
+// 낙상/호흡이상/움직임없음은 "환자"의 생체 신호 감지를 전제로 하는 알람 유형이다 —
+// 센서 오류는 장비 자체의 문제라 환자 유무와 무관해서 이 판정에서 제외한다.
+export function isPatientVitalAlarmType(type) {
+    return type === "fall" || type === "breath" || type === "inactivity";
+}
+
+// 공석(환자가 배정되지 않은 침대)에서는 원칙적으로 "낙상 감지"·"호흡 이상"·"움직임 없음"
+// 같은 특정 환자 상태를 알람으로 띄울 수 없다 — 감지할 환자 자체가 없기 때문이다. 그래도
+// 센서가 뭔가를 감지해 알람이 발생하면(예: 미배정 상태에서 사람이 지나가거나 장비가
+// 움직이는 등), 실제 환자 상태인 것처럼 오인시키지 않도록 "이상탐지"로 표시한다
+// (2026-07-26 피드백).
+export const ANOMALY_LABEL = "이상탐지";
+
+export function resolveAlarmTypeLabel(type, bed) {
+    if (isPatientVitalAlarmType(type) && bed && !bed.patient) return ANOMALY_LABEL;
+    return ALARM_TYPE_LABEL[type] || type;
+}
+
 // 상황 해제 시 분류 — 실제 상황이었는지, 오탐이었는지 이력에 남긴다.
 // ("센서 이상 확인"은 별도 처리 액션에서 제외됨 — 오탐 처리 시 해당 구역에 누적되는
 // sensorErrorCount로 대체되었다. utils/stats.js의 getSensorErrorStats 참고.)
 export const RESOLUTION_LABEL = {
-    confirmed: "정상 해제",
+    confirmed: "확인 완료",
     false_alarm: "오탐(거짓 알람)",
 };
 
@@ -84,18 +102,28 @@ export function worstStatus(zones) {
     return worst;
 }
 
+// 환자 실명은 다루지 않는다 — 화면 어디에도 출력하지 않고, 데이터 모델에도 담지 않는다
+// (2026-07-26 피드백). 대신 bedCode()가 만드는 위치기반 코드로 환자를 식별한다.
 let patientSeq = 0;
 function makePatient(data) {
     patientSeq += 1;
     return {
         id: `patient-${patientSeq}`,
-        name: data.name || "",
         age: data.age || 0,
         history: data.history || "", // 과거 병력
         currentSymptom: data.currentSymptom || "", // 현재 증상
         fallCount: data.fallCount || 0, // 누적 낙상 횟수
         breathCount: data.breathCount || 0, // 누적 호흡이상 횟수
     };
+}
+
+// 환자 실명 대신 화면에 노출하는 위치기반 식별 코드 — 층/호실/침대 순번을 조합한다.
+// 환자 개인에게 고정으로 귀속된 코드가 아니라 "지금 이 침대"를 가리키는 코드라서,
+// 환자가 다른 병상으로 이동하면(movePatient) 코드도 자연히 새 위치를 가리키도록
+// 바뀐다 — 별도 저장 없이 항상 floorId/roomNo/bedLabel로부터 계산한다.
+export function bedCode(floorId, roomNo, bedLabel) {
+    const bedNo = String(bedLabel || "").match(/\d+/)?.[0] || "1";
+    return `${floorId}-${roomNo}-B${bedNo}`;
 }
 
 function makeBeds(roomId, patientsData = []) {
@@ -144,6 +172,10 @@ function patientRoom(id, roomNo, polygon, patientsData, extraZones = []) {
         zones,
         sensors: autoSensors(zones),
         status: { room: "normal" },
+        // 병실 단위로 담당자가 직접 지정하는 고위험군 표시 — 환자 개인의 누적 낙상/호흡이상
+        // 점수(topRiskPatients)와는 별개로, "이 병실 자체를 주의 깊게 살펴야 한다"는 운영
+        // 판단을 반영하는 수동 플래그다 (2026-07-26 피드백).
+        isHighRiskRoom: false,
     };
 }
 
@@ -162,14 +194,17 @@ function sharedRoom(id, roomNo, type, polygon) {
     };
 }
 
-// 캔버스에 사각형/다각형을 그렸을 때 사용하는 기본 팩토리 (EditorCanvas에서 사용).
-// 그리는 시점에는 병실인지 창고 같은 비(非)병실 구역인지 알 수 없으므로, 기본값은
-// "병실 아님"(공용공간)으로 시작한다 — 예전에는 무조건 병실로 만들어져서, 창고처럼
-// 실제로는 환자가 없는 구역을 깜빡 잊고 그대로 두면 병상까지 생기고 알람도 울리는
-// 문제가 있었다 (2026-07-25 피드백). 진짜 병실이면 Room Property 맨 위 "구역 유형"
-// 드롭다운에서 바로 바꾸면 된다.
-export function createDrawnRoom(id, roomNo, polygon) {
-    return sharedRoom(id, roomNo, "common", polygon);
+// 캔버스에 사각형을 그렸을 때 사용하는 방 생성 팩토리 (EditorCanvas에서 사용).
+// Floor Editor 툴바에서 먼저 "구역 유형"(병실/공용화장실/공용공간/처치실/복도/대기실/
+// 기타)을 고른 다음 드래그하므로, 그 유형 그대로 생성한다 — 예전처럼 일단 "병실 아님"
+// (공용공간)으로 만든 뒤 Room Property에서 유형을 다시 바꾸는 별도 단계가 필요 없다
+// (2026-07-26 피드백). 병실이면 침대 1개가 있는 병실로 시작하고, 그 외 유형은 기존과
+// 동일하게 단일 구역의 비(非)병실 공간으로 생성한다.
+export function createDrawnRoom(id, roomNo, polygon, type = "common") {
+    if (type === "patient") {
+        return patientRoom(id, roomNo, polygon, [null]);
+    }
+    return sharedRoom(id, roomNo, type, polygon);
 }
 
 // 층 편집기(Room Property)에서 방 유형/병상 수를 바꿀 때 zones/sensors를 재계산한다.
@@ -268,16 +303,16 @@ export function buildSeedRooms(floorId) {
     if (floorId === "2F") {
         return [
             patientRoom("201", "201", [[0.04, 0.06], [0.18, 0.06], [0.18, 0.20], [0.04, 0.20]], [
-                { name: "이순자", age: 85, history: "고혈압, 경도 인지저하", currentSymptom: "장시간 미활동 관찰 필요", fallCount: 3, breathCount: 0 },
+                { age: 85, history: "고혈압, 경도 인지저하", currentSymptom: "장시간 미활동 관찰 필요", fallCount: 3, breathCount: 0 },
             ], [extraZone("201", "toilet")]),
             patientRoom("202", "202", [[0.20, 0.06], [0.34, 0.06], [0.34, 0.20], [0.20, 0.20]], [null], [extraZone("202", "toilet")]),
             patientRoom("203", "203", [[0.36, 0.06], [0.50, 0.06], [0.50, 0.20], [0.36, 0.20]], [null], [extraZone("203", "toilet")]),
             patientRoom("204", "204", [[0.52, 0.06], [0.66, 0.06], [0.66, 0.20], [0.52, 0.20]], [null], [extraZone("204", "toilet")]),
             // 4인실 데모
             patientRoom("205", "205", [[0.04, 0.24], [0.22, 0.24], [0.22, 0.44], [0.04, 0.44]], [
-                { name: "조병철", age: 82, history: "당뇨", currentSymptom: "특이사항 없음", fallCount: 0, breathCount: 0 },
+                { age: 82, history: "당뇨", currentSymptom: "특이사항 없음", fallCount: 0, breathCount: 0 },
                 null,
-                { name: "신금례", age: 88, history: "만성폐쇄성폐질환(COPD)", currentSymptom: "산소포화도 저하 관찰중", fallCount: 0, breathCount: 2 },
+                { age: 88, history: "만성폐쇄성폐질환(COPD)", currentSymptom: "산소포화도 저하 관찰중", fallCount: 0, breathCount: 2 },
                 null,
             ], [extraZone("205", "toilet")]),
             patientRoom("206", "206", [[0.24, 0.24], [0.38, 0.24], [0.38, 0.38], [0.24, 0.38]], [null], [extraZone("206", "toilet")]),
@@ -288,30 +323,30 @@ export function buildSeedRooms(floorId) {
     if (floorId === "3F") {
         return [
             patientRoom("301", "301", [[0.05, 0.06], [0.18, 0.06], [0.18, 0.18], [0.05, 0.18]], [
-                { name: "김말순", age: 78, history: "고혈압, 경증 인지저하", currentSymptom: "야간 배회 주의 관찰", fallCount: 1, breathCount: 0 },
+                { age: 78, history: "고혈압, 경증 인지저하", currentSymptom: "야간 배회 주의 관찰", fallCount: 1, breathCount: 0 },
             ], [extraZone("301", "toilet")]),
             patientRoom("302", "302", [[0.20, 0.06], [0.33, 0.06], [0.33, 0.18], [0.20, 0.18]], [
-                { name: "이정자", age: 80, history: "고혈압", currentSymptom: "특이사항 없음", fallCount: 0, breathCount: 0 },
+                { age: 80, history: "고혈압", currentSymptom: "특이사항 없음", fallCount: 0, breathCount: 0 },
             ], [extraZone("302", "toilet")]),
             patientRoom("303", "303", [[0.35, 0.06], [0.48, 0.06], [0.48, 0.18], [0.35, 0.18]], [
-                { name: "박옥희", age: 84, history: "낙상 이력 다수, 보행 보조 필요", currentSymptom: "우측 고관절 통증 호소", fallCount: 6, breathCount: 2 },
+                { age: 84, history: "낙상 이력 다수, 보행 보조 필요", currentSymptom: "우측 고관절 통증 호소", fallCount: 6, breathCount: 2 },
             ], [extraZone("303", "toilet")]),
             // 3인실 데모
             patientRoom("304", "304", [[0.50, 0.06], [0.66, 0.06], [0.66, 0.20], [0.50, 0.20]], [
-                { name: "최영수", age: 73, history: "만성 호흡기 질환", currentSymptom: "산소포화도 저하 관찰중", fallCount: 0, breathCount: 3 },
-                { name: "정순옥", age: 76, history: "당뇨, 고지혈증", currentSymptom: "특이사항 없음", fallCount: 2, breathCount: 1 },
+                { age: 73, history: "만성 호흡기 질환", currentSymptom: "산소포화도 저하 관찰중", fallCount: 0, breathCount: 3 },
+                { age: 76, history: "당뇨, 고지혈증", currentSymptom: "특이사항 없음", fallCount: 2, breathCount: 1 },
                 null,
             ], [extraZone("304", "toilet")]),
             sharedRoom("toilet-3f", "공용화장실", "toilet", [[0.05, 0.24], [0.20, 0.24], [0.20, 0.36], [0.05, 0.36]]),
             sharedRoom("corridor-3f", "복도", "corridor", [[0.22, 0.24], [0.66, 0.24], [0.66, 0.32], [0.22, 0.32]]),
             // 8인실 다인실 병동 데모 — 화장실 1개 + 샤워장 1개(여러 종류의 존이 섞일 수 있음을 보여줌)
             patientRoom("310", "310", [[0.68, 0.06], [0.94, 0.06], [0.94, 0.44], [0.68, 0.44]], [
-                { name: "조성민", age: 79, history: "무릎 관절염", currentSymptom: "보행 시 통증", fallCount: 1, breathCount: 0 },
-                { name: "오경숙", age: 84, history: "고혈압", currentSymptom: "특이사항 없음", fallCount: 0, breathCount: 0 },
-                { name: "강태호", age: 75, history: "당뇨", currentSymptom: "특이사항 없음", fallCount: 0, breathCount: 0 },
-                { name: "유말자", age: 81, history: "만성 기관지염", currentSymptom: "가래 증가", fallCount: 0, breathCount: 4 },
-                { name: "한상철", age: 80, history: "고지혈증", currentSymptom: "특이사항 없음", fallCount: 0, breathCount: 0 },
-                { name: "임귀동", age: 76, history: "경증 인지저하", currentSymptom: "야간 배회 주의", fallCount: 2, breathCount: 0 },
+                { age: 79, history: "무릎 관절염", currentSymptom: "보행 시 통증", fallCount: 1, breathCount: 0 },
+                { age: 84, history: "고혈압", currentSymptom: "특이사항 없음", fallCount: 0, breathCount: 0 },
+                { age: 75, history: "당뇨", currentSymptom: "특이사항 없음", fallCount: 0, breathCount: 0 },
+                { age: 81, history: "만성 기관지염", currentSymptom: "가래 증가", fallCount: 0, breathCount: 4 },
+                { age: 80, history: "고지혈증", currentSymptom: "특이사항 없음", fallCount: 0, breathCount: 0 },
+                { age: 76, history: "경증 인지저하", currentSymptom: "야간 배회 주의", fallCount: 2, breathCount: 0 },
                 null,
                 null,
             ], [extraZone("310", "toilet"), extraZone("310", "shower")]),

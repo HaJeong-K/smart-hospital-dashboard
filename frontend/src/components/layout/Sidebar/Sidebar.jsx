@@ -3,10 +3,7 @@ import { NavLink } from "react-router-dom";
 import {
     Activity,
     BedDouble,
-    Users,
-    TriangleAlert,
     History,
-    ChartColumn,
     Settings,
 } from "lucide-react";
 
@@ -14,16 +11,16 @@ import {
 // 사실상 같은 화면이 중복 노출되던 문제가 있었다. 별도 "대시보드"
 // 메뉴가 없고, "모니터링" 하나가 KPI + 층별 실시간 상태 + 이벤트 로그 + 환자 상세 +
 // 실시간 알림을 모두 포함하는 통합 관제 화면 역할을 한다.
-// "과거 이력"은 모니터링에 있던 날짜 선택(과거 조회) 기능을 분리해서 옮긴 화면이다 —
-// 알람 관리는 "지금 활성 알람을 확인/처리"하는 실시간 대응용이고, 과거 이력은
-// "특정 과거 시점에 뭐가 있었는지"를 사후에 조회하는 용도라 목적이 달라 메뉴를 분리했다.
+// "환자 관리"는 "호실별 관리"와 기능이 거의 겹쳐 별도 메뉴로 유지할 이유가 없었다 —
+// 병실 펼침 상세에 환자 이력/병상 이동까지 전부 흡수해 "호실별 관리" 하나로 통합했다
+// (2026-07-26 피드백).
+// "알람 관리"·"과거 이력"·"통계"도 전부 알람/이벤트 데이터를 다루는 화면이라는 목적이
+// 같아 "로그 분석" 하나로 통합하고 그 안에 서브탭(실시간 알람/이력 조회/통계·분석)으로
+// 나눴다 (2026-07-26 피드백).
 const menus = [
     { title: "모니터링", icon: Activity, to: "/" },
     { title: "호실별 관리", icon: BedDouble, to: "/rooms" },
-    { title: "환자 관리", icon: Users, to: "/patients" },
-    { title: "알람 관리", icon: TriangleAlert, to: "/alarms" },
-    { title: "과거 이력", icon: History, to: "/logs" },
-    { title: "통계", icon: ChartColumn, to: "/stats" },
+    { title: "로그 분석", icon: History, to: "/logs" },
     { title: "설정", icon: Settings, to: "/settings" },
 ];
 

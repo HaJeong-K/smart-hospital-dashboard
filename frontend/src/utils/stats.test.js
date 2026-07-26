@@ -17,7 +17,7 @@ describe("getFacilityStats", () => {
                 rooms: [
                     {
                         type: "patient",
-                        beds: [{ patient: { name: "홍길동" } }],
+                        beds: [{ patient: { age: 70 } }],
                         sensors: [{ id: "s1" }, { id: "s2" }],
                         zones: [{ status: "normal" }, { status: "danger" }],
                         status: { room: "danger" },
@@ -94,14 +94,14 @@ describe("getMonitoringStats", () => {
                     {
                         id: "monitored",
                         type: "patient",
-                        beds: [{ id: "m__bed1", zoneId: "m__bed1", patient: { name: "환자A" } }],
+                        beds: [{ id: "m__bed1", zoneId: "m__bed1", patient: { age: 70 } }],
                         zones: [{ id: "m__bed1", status: "normal" }],
                         status: { room: "normal" },
                     },
                     {
                         id: "unmonitored",
                         type: "patient",
-                        beds: [{ id: "u__bed1", zoneId: "u__bed1", patient: { name: "환자B" } }],
+                        beds: [{ id: "u__bed1", zoneId: "u__bed1", patient: { age: 75 } }],
                         zones: [{ id: "u__bed1", status: "normal" }],
                         status: { room: "unmonitored" },
                     },
@@ -111,7 +111,7 @@ describe("getMonitoringStats", () => {
 
         const stats = getMonitoringStats(floors, [], "connected");
 
-        // 센서 없음 방의 환자(환자B)는 관제 중으로 집계되지 않아야 한다.
+        // 센서 없음 방의 환자(unmonitored 방 침대)는 관제 중으로 집계되지 않아야 한다.
         expect(stats.monitoredPatients).toBe(1);
     });
 });
@@ -124,27 +124,27 @@ describe("topRiskPatients", () => {
             rooms: [
                 {
                     id: "301",
-                    roomNo: "301",
+                    roomNo: "301", // 낙상환자 병실 (점수 1*2 + 0 = 2)
                     type: "patient",
                     beds: [
-                        { id: "301__bed1", patient: { name: "낙상환자", fallCount: 1, breathCount: 0 } },
+                        { id: "301__bed1", patient: { fallCount: 1, breathCount: 0 } },
                     ],
                 },
                 {
                     id: "302",
-                    roomNo: "302",
+                    roomNo: "302", // 호흡이상환자 병실 (점수 0*2 + 5 = 5)
                     type: "patient",
                     beds: [
-                        { id: "302__bed1", patient: { name: "호흡이상환자", fallCount: 0, breathCount: 5 } },
+                        { id: "302__bed1", patient: { fallCount: 0, breathCount: 5 } },
                         { id: "302__bed2", patient: null },
                     ],
                 },
                 {
                     id: "303",
-                    roomNo: "303",
+                    roomNo: "303", // 정상환자 병실 (점수 0 — 제외 대상)
                     type: "patient",
                     beds: [
-                        { id: "303__bed1", patient: { name: "정상환자", fallCount: 0, breathCount: 0 } },
+                        { id: "303__bed1", patient: { fallCount: 0, breathCount: 0 } },
                     ],
                 },
             ],
@@ -152,22 +152,21 @@ describe("topRiskPatients", () => {
     ];
 
     it("점수(낙상*2 + 호흡이상)가 높은 환자 순으로 정렬한다", () => {
-        // 낙상환자 점수 = 1*2 + 0 = 2, 호흡이상환자 점수 = 0*2 + 5 = 5
         const result = topRiskPatients(floors, 5);
 
-        expect(result.map((p) => p.patient.name)).toEqual(["호흡이상환자", "낙상환자"]);
+        expect(result.map((p) => p.roomNo)).toEqual(["302", "301"]);
     });
 
     it("누적 낙상/호흡이상이 0인 환자와 공석은 제외한다", () => {
         const result = topRiskPatients(floors, 5);
 
-        expect(result.some((p) => p.patient.name === "정상환자")).toBe(false);
+        expect(result.some((p) => p.roomNo === "303")).toBe(false);
         expect(result.length).toBe(2);
     });
 
     it("limit만큼만 반환한다", () => {
         const result = topRiskPatients(floors, 1);
         expect(result.length).toBe(1);
-        expect(result[0].patient.name).toBe("호흡이상환자");
+        expect(result[0].roomNo).toBe("302");
     });
 });

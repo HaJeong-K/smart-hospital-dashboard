@@ -3,10 +3,13 @@ import { persist } from "zustand/middleware";
 import hospitalConfig from "../config/hospital.config";
 import {
     worstStatus,
-    ALARM_TYPE_LABEL,
     ALARM_TYPE_TO_STATUS,
     addZoneToRoom as applyAddZone,
     removeZoneFromRoom as applyRemoveZone,
+    bedCode,
+    resolveAlarmTypeLabel,
+    isPatientVitalAlarmType,
+    ANOMALY_LABEL,
 } from "../data/floorsData";
 
 function uid(prefix = "id") {
@@ -51,6 +54,21 @@ function findRoom(hospital, floorId, roomId) {
 
 function findBedByZone(room, zoneId) {
     return room.beds?.find((b) => b.zoneId === zoneId) || null;
+}
+
+// 침대가 퇴실/이동으로 공석이 됐을 때, 그 침대에 걸려 있던 진행 중인 알람(낙상/호흡이상/
+// 움직임없음)이 있다면 더 이상 특정 환자 상태를 나타내지 않으므로 "이상탐지"로 다시
+// 표시한다 — 알람 자체를 지우지는 않는다(triggerAlarm의 공석 판정과 동일한 원칙,
+// 2026-07-26 피드백). 과거 이력(eventLog)의 "발생" 기록도 같은 사건이므로 함께 갱신한다.
+function relabelAlarmsForVacatedZone(zoneId, alarms, eventLog) {
+    const relabel = (entry) =>
+        entry.zoneId === zoneId && isPatientVitalAlarmType(entry.type) && entry.typeLabel !== ANOMALY_LABEL
+            ? { ...entry, typeLabel: ANOMALY_LABEL, patientCode: null }
+            : entry;
+    return {
+        alarms: alarms.map(relabel),
+        eventLog: eventLog.map(relabel),
+    };
 }
 
 // 초기 시드 데이터: config/hospital.config.js 의 hospital 메타 + floors 를
@@ -196,14 +214,17 @@ export const useDashboardStore = create(
 
                     if (patch === null) {
                         bed.patient = null;
-                        return { hospital };
+                        // 퇴실로 침대가 공석이 되면, 거기 걸려 있던 진행 중인 알람은 더 이상
+                        // 특정 환자 상태를 나타내지 않으므로 "이상탐지"로 다시 표시한다
+                        // (2026-07-26 피드백).
+                        const { alarms, eventLog } = relabelAlarmsForVacatedZone(bed.zoneId, s.alarms, s.eventLog);
+                        return { hospital, alarms, eventLog };
                     }
 
                     bed.patient = bed.patient
                         ? { ...bed.patient, ...patch }
                         : {
                               id: uid("patient"),
-                              name: "",
                               age: 0,
                               history: "",
                               currentSymptom: "",
@@ -211,6 +232,19 @@ export const useDashboardStore = create(
                               breathCount: 0,
                               ...patch,
                           };
+                    return { hospital };
+                });
+            },
+
+            // 병실 단위 고위험군 지정 토글 — 환자 개별 누적 점수(topRiskPatients)와
+            // 별개로, 담당자가 "이 병실은 특히 주의 관찰이 필요하다"고 수동으로 표시한다
+            // (2026-07-26 피드백).
+            toggleRoomHighRisk: (floorId, roomId) => {
+                set((s) => {
+                    const hospital = cloneHospital(s.hospital);
+                    const found = findRoom(hospital, floorId, roomId);
+                    if (!found || found.room.type !== "patient") return {};
+                    found.room.isHighRiskRoom = !found.room.isHighRiskRoom;
                     return { hospital };
                 });
             },
@@ -265,9 +299,15 @@ export const useDashboardStore = create(
                     zoneId,
                     zoneLabel: zone.label,
                     type,
-                    typeLabel: ALARM_TYPE_LABEL[type] || type,
+                    // 공석(환자가 배정되지 않은 침대)에는 원칙적으로 "낙상 감지"·"호흡 이상"·
+                    // "움직임 없음" 같은 특정 환자 상태가 발생할 수 없다 — 그래도 센서가 뭔가
+                    // 감지하면(예: 미배정 상태에서 사람이 지나가는 등) 실제 환자 상태로 오인시키지
+                    // 않도록 "이상탐지"로 표시한다 (2026-07-26 피드백). 화장실/복도 등 침대가
+                    // 아닌 공용 구역은 이 규칙과 무관하다(bed가 null이라 그대로 통과함).
+                    typeLabel: resolveAlarmTypeLabel(type, bed),
                     time: new Date().toISOString(),
-                    patientName: bed?.patient?.name || null,
+                    // 환자 실명은 다루지 않는다 — 위치기반 코드로 대체한다 (2026-07-26 피드백).
+                    patientCode: bed?.patient ? bedCode(floorId, found.room.roomNo, bed.label) : null,
                     acked: false, // 확인(ACK) 여부 — 처리 완료(해제)와는 별개 개념
                 };
 
@@ -325,9 +365,11 @@ export const useDashboardStore = create(
                         // 뜻이므로 테스트 알람 대상에서도 제외한다 (2026-07-25 피드백).
                         if (room.status.room === "unmonitored") continue;
                         for (const zone of room.zones) {
-                            if (zone.status === "normal") {
-                                candidates.push({ floorId: floor.id, roomId: room.id, zoneId: zone.id });
-                            }
+                            if (zone.status !== "normal") continue;
+                            // 공석 침대도 후보에서 제외하지 않는다 — triggerAlarm이 공석에서는
+                            // 자동으로 "이상탐지"로 표시해주므로, 테스트 버튼으로도 그 동작을
+                            // 그대로 확인할 수 있어야 한다 (2026-07-26 피드백).
+                            candidates.push({ floorId: floor.id, roomId: room.id, zoneId: zone.id });
                         }
                     }
                 }
@@ -398,7 +440,12 @@ export const useDashboardStore = create(
                     toBed.patient = fromBed.patient;
                     fromBed.patient = null;
 
-                    return { hospital };
+                    // updateBedPatient(퇴실)와 동일한 원칙 — 환자가 빠져나가 공석이 된 원래
+                    // 침대에 진행 중인 알람이 있었다면 "이상탐지"로 다시 표시한다
+                    // (2026-07-26 피드백).
+                    const { alarms, eventLog } = relabelAlarmsForVacatedZone(fromBed.zoneId, s.alarms, s.eventLog);
+
+                    return { hospital, alarms, eventLog };
                 });
             },
 
@@ -459,22 +506,54 @@ export const useDashboardStore = create(
         }),
         {
             name: "shcd-dashboard-v2",
-            version: 1,
-            // v0 → v1: 존(zone)에 kind("bed"/"toilet"/"shower" 등) 필드가 새로 생겼다
-            // (2026-07-25 피드백 — 화장실이 병실마다 자동으로 끼워지던 걸 없앰). 이미
-            // 브라우저에 저장된 옛 데이터는 이 필드가 없으므로, 침대 zoneId와 일치하면
-            // "bed", 그 외에는 병실이면 "toilet"(예전엔 항상 정확히 1개였음), 공용
-            // 구역이면 "area"로 채워 넣어 화면이 깨지지 않게 한다.
+            version: 4,
+            // 브라우저에 이미 저장된 옛 데이터를 지금 규칙에 맞게 정리한다.
             migrate: (persisted) => {
                 const floors = persisted?.hospital?.floors;
+                const emptyBedZoneIds = new Set();
+
                 if (Array.isArray(floors)) {
                     for (const floor of floors) {
                         for (const room of floor.rooms || []) {
+                            // 존(zone)에 kind("bed"/"toilet"/"shower" 등) 필드가 없는 옛 데이터를
+                            // 채운다 (2026-07-25 피드백 — 화장실이 병실마다 자동으로 끼워지던 걸
+                            // 없앰). 침대 zoneId와 일치하면 "bed", 그 외에는 병실이면 "toilet"
+                            // (예전엔 항상 정확히 1개였음), 공용 구역이면 "area"로 채운다.
                             const bedZoneIds = new Set((room.beds || []).map((b) => b.zoneId));
                             for (const zone of room.zones || []) {
-                                if (zone.kind) continue;
-                                zone.kind = bedZoneIds.has(zone.id) ? "bed" : room.type === "patient" ? "toilet" : "area";
+                                if (!zone.kind) {
+                                    zone.kind = bedZoneIds.has(zone.id) ? "bed" : room.type === "patient" ? "toilet" : "area";
+                                }
                             }
+
+                            // 환자 실명은 다루지 않는다는 원칙(2026-07-26 피드백) 이전에 저장된
+                            // 데이터에 남아있는 실명 필드를 지운다.
+                            for (const bed of room.beds || []) {
+                                if (bed.patient && "name" in bed.patient) delete bed.patient.name;
+                                if (!bed.patient) emptyBedZoneIds.add(bed.zoneId);
+                            }
+                        }
+                    }
+                }
+
+                // 알람/이력의 실명 필드(patientName)를 위치기반 코드(patientCode)로 옮기고,
+                // 공석 침대를 가리키는 낙상/호흡이상/움직임없음 알람은 "이상탐지"로 다시
+                // 표시한다 — 둘 다 2026-07-26 피드백 이전 데이터에 남아있을 수 있는 상태를
+                // 현재 규칙에 맞게 정리한다.
+                for (const list of [persisted?.alarms, persisted?.eventLog]) {
+                    if (!Array.isArray(list)) continue;
+                    for (const entry of list) {
+                        if ("patientName" in entry) {
+                            entry.patientCode = entry.patientName ? bedCode(entry.floorId, entry.roomNo, entry.zoneLabel) : null;
+                            delete entry.patientName;
+                        }
+                        if (
+                            isPatientVitalAlarmType(entry.type) &&
+                            emptyBedZoneIds.has(entry.zoneId) &&
+                            entry.typeLabel !== ANOMALY_LABEL
+                        ) {
+                            entry.typeLabel = ANOMALY_LABEL;
+                            entry.patientCode = null;
                         }
                     }
                 }

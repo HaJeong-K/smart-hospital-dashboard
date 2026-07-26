@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 import AlarmPanel from "./AlarmPanel";
 import { useDashboardStore } from "../../store/useDashboardStore";
+import { RESOLUTION_LABEL } from "../../data/floorsData";
 
 beforeEach(() => {
     useDashboardStore.getState().resetDemoData();
@@ -25,12 +26,12 @@ describe("AlarmPanel", () => {
         expect(screen.getByText(/낙상감지|낙상 감지/)).toBeInTheDocument();
     });
 
-    it("정상 해제 버튼을 누르면 알람이 목록에서 사라진다", async () => {
+    it("확인 완료 버튼을 누르면 알람이 목록에서 사라진다", async () => {
         useDashboardStore.getState().triggerAlarm("3F", "301", "301__bed1", "fall");
         const user = userEvent.setup();
 
         render(<AlarmPanel />);
-        await user.click(screen.getByText("정상 해제"));
+        await user.click(screen.getByText(RESOLUTION_LABEL.confirmed));
 
         expect(useDashboardStore.getState().alarms.length).toBe(0);
         expect(screen.getByText("활성 알람이 없습니다.")).toBeInTheDocument();

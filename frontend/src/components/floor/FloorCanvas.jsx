@@ -5,8 +5,6 @@ import FloorImage from "./FloorImage";
 
 import RoomOverlay from "../room/RoomOverlay";
 
-import SensorOverlay from "../sensor/SensorOverlay";
-
 import FloorWalls from "./FloorWalls";
 
 import FloorDoors from "./FloorDoors";
@@ -87,8 +85,7 @@ function FloorCanvas({
                 구분되는 작은 라벨만 보여준다 — 범례는 그 카드의 공용 헤더에서 한 번만
                 보여준다 (2026-07-25 피드백 — 평면도 두 칸을 한 칸으로 합치고 범례 중복
                 제거). 이 컴포넌트(FloorCanvas)는 이제 항상 이 라벨만 쓰므로 compact 분기를
-                없애고 단순화했다 — FloorHeader 자체는 PatientFloorCanvas.jsx(환자 관리
-                화면)가 여전히 쓰고 있어서 그대로 둔다. */}
+                없애고 단순화했다. */}
             <div className="floor-canvas__label">
                 <MapPinned size={13} />
                 {floor.name}
@@ -125,14 +122,6 @@ function FloorCanvas({
                     onRoomClick={onRoomClick}
 
                     viewBox={viewBox}
-
-                />
-
-                <SensorOverlay
-
-                    rooms={floor.rooms}
-
-                    statusFilter={statusFilter}
 
                 />
 

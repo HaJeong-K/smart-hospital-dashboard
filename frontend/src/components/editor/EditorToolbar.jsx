@@ -9,17 +9,32 @@ import {
     ZoomOut,
     Download,
     Trash2,
+    BedDouble,
+    Bath,
+    Sofa,
+    Stethoscope,
+    MoveHorizontal,
+    Armchair,
     Square,
-    PenTool,
-    Minus,
-    DoorOpen,
-    RectangleHorizontal,
-    Footprints,
     Expand,
-    ArrowUpDown,
-    MoveUpRight,
-    Waypoints,
 } from "lucide-react";
+
+import { ROOM_TYPES } from "../../data/floorsData";
+
+// 구역 유형별 아이콘 — ROOM_TYPES(floorsData.js)에는 라벨만 있고 아이콘은 없어서 여기서만
+// 매핑한다. 클릭하면 그 유형 그대로 드래그해서 바로 생성된다(2026-07-26 피드백 — 문/계단/
+// 엘리베이터/에스컬레이터·벽 그리기 도구는 필요 없고, 대신 "호실/로비/화장실 등 공간을
+// 누르면 추가"할 수 있어야 한다는 요청 반영. "로비"는 별도 유형이 아니라 공용공간 유형으로
+// 만든 뒤 호실 번호를 "로비"로 입력하면 된다).
+const ROOM_TYPE_ICONS = {
+    patient: BedDouble,
+    toilet: Bath,
+    common: Sofa,
+    treatment: Stethoscope,
+    corridor: MoveHorizontal,
+    waiting: Armchair,
+    other: Square,
+};
 
 function EditorToolbar({
 
@@ -65,7 +80,9 @@ function EditorToolbar({
 
     // 예전에는 방(rooms)만 내보내고 벽/문/구조물은 빠뜨려서, 이 JSON을 다시 불러오면
     // 벽/문/계단 등이 전부 사라지는 반쪽짜리 백업이었다 — 전부 포함하도록 수정
-    // (2026-07-25 피드백).
+    // (2026-07-25 피드백). 벽/문/구조물을 새로 그리는 도구는 없어졌지만, 예전 JSON을
+    // 불러왔을 때 이미 들어있는 데이터까지 잃어버리면 안 되므로 내보내기/불러오기
+    // 자체는 계속 지원한다.
     const saveJson = () => {
 
         const blob = new Blob(
@@ -184,15 +201,15 @@ function EditorToolbar({
     };
 
     // "초기화"라는 이름과 달리 예전에는 방(rooms)만 지우고 벽/문/구조물은 그대로 남아
-    // 있어서 실제로는 초기화가 아니었다 — 이 캔버스에 그려진 모든 것(방/벽/문/계단·
-    // 엘리베이터·에스컬레이터)을 전부 지우도록 수정 (2026-07-25 피드백).
+    // 있어서 실제로는 초기화가 아니었다 — 이 캔버스에 그려진 모든 것을 전부 지우도록 수정
+    // (2026-07-25 피드백).
     const resetAll = () => {
 
         if (
 
             !window.confirm(
 
-                "이 층의 방/벽/문/구조물을 전부 삭제하시겠습니까? 되돌릴 수 없습니다."
+                "이 층의 모든 구역을 전부 삭제하시겠습니까? 되돌릴 수 없습니다."
 
             )
 
@@ -213,154 +230,37 @@ function EditorToolbar({
 
         <div className="editor-toolbar">
 
-            {/* 방 생성 모드 — "사각형"이 기본값. 클릭+드래그 한 번으로 방을 즉시 만든다(draw.io
-                스타일). 기존처럼 점을 하나씩 찍어 자유 형태로 그리고 싶을 때는 "다각형"으로
-                전환한다 (2026-07-22 피드백 — 더 간편한 평면도 편집). */}
+            {/* 구역 유형 팔레트 — 유형을 먼저 고르고 캔버스에서 클릭+드래그하면 그 유형
+                그대로 바로 생성된다. 벽/문/계단/엘리베이터/에스컬레이터 같은 순수 구조물
+                도구는 필요 없다는 피드백에 따라 없앴다(2026-07-26 피드백) — "공간"만
+                다룬다. 생성 후 크기/위치는 기존과 동일하게 캔버스에서 드래그로 조절한다. */}
             <div className="toolbar-group">
 
-                <button
+                {Object.entries(ROOM_TYPES).map(([type, meta]) => {
 
-                    className={`toolbar-btn ${drawMode === "rect" ? "active" : ""}`}
+                    const Icon = ROOM_TYPE_ICONS[type] || Square;
 
-                    onClick={() => setDrawMode("rect")}
+                    return (
+                        <button
 
-                    title="클릭+드래그로 사각형 방을 바로 생성합니다"
+                            key={type}
 
-                >
+                            className={`toolbar-btn ${drawMode === type ? "active" : ""}`}
 
-                    <Square size={18} />
+                            onClick={() => setDrawMode(type)}
 
-                    사각형
+                            title={`클릭+드래그로 ${meta.label}을(를) 바로 생성합니다`}
 
-                </button>
+                        >
 
-                <button
+                            <Icon size={18} />
 
-                    className={`toolbar-btn ${drawMode === "polygon" ? "active" : ""}`}
+                            {meta.label}
 
-                    onClick={() => setDrawMode("polygon")}
+                        </button>
+                    );
 
-                    title="점을 하나씩 찍어 자유 형태의 방을 그립니다"
-
-                >
-
-                    <PenTool size={18} />
-
-                    다각형
-
-                </button>
-
-                <button
-
-                    className={`toolbar-btn ${drawMode === "wall" ? "active" : ""}`}
-
-                    onClick={() => setDrawMode("wall")}
-
-                    title="점을 찍어 벽을 그립니다 (더블클릭으로 완료, 45도 자동 정렬)"
-
-                >
-
-                    <Minus size={18} />
-
-                    벽
-
-                </button>
-
-                <button
-
-                    className={`toolbar-btn ${drawMode === "wallRect" ? "active" : ""}`}
-
-                    onClick={() => setDrawMode("wallRect")}
-
-                    title="클릭+드래그로 사각형 벽(4변)을 한 번에 생성합니다"
-
-                >
-
-                    <RectangleHorizontal size={18} />
-
-                    사각형 벽
-
-                </button>
-
-                <button
-
-                    className={`toolbar-btn ${drawMode === "wallPolygon" ? "active" : ""}`}
-
-                    onClick={() => setDrawMode("wallPolygon")}
-
-                    title="점을 하나씩 찍어 자유 형태의 벽을 그립니다 (더블클릭하면 첫 점과 자동으로 이어져 닫힙니다)"
-
-                >
-
-                    <Waypoints size={18} />
-
-                    다각형 벽
-
-                </button>
-
-                <button
-
-                    className={`toolbar-btn ${drawMode === "door" ? "active" : ""}`}
-
-                    onClick={() => setDrawMode("door")}
-
-                    title="벽 위를 클릭하면 그 지점에 문이 생성됩니다"
-
-                >
-
-                    <DoorOpen size={18} />
-
-                    문
-
-                </button>
-
-                <button
-
-                    className={`toolbar-btn ${drawMode === "stairs" ? "active" : ""}`}
-
-                    onClick={() => setDrawMode("stairs")}
-
-                    title="클릭+드래그로 계단 심볼을 바로 놓습니다 (문처럼 방과 무관한 구조 심볼)"
-
-                >
-
-                    <Footprints size={18} />
-
-                    계단
-
-                </button>
-
-                <button
-
-                    className={`toolbar-btn ${drawMode === "elevator" ? "active" : ""}`}
-
-                    onClick={() => setDrawMode("elevator")}
-
-                    title="클릭+드래그로 엘리베이터 심볼을 바로 놓습니다 (문처럼 방과 무관한 구조 심볼)"
-
-                >
-
-                    <ArrowUpDown size={18} />
-
-                    엘리베이터
-
-                </button>
-
-                <button
-
-                    className={`toolbar-btn ${drawMode === "escalator" ? "active" : ""}`}
-
-                    onClick={() => setDrawMode("escalator")}
-
-                    title="클릭+드래그로 에스컬레이터 심볼을 바로 놓습니다 (문처럼 방과 무관한 구조 심볼)"
-
-                >
-
-                    <MoveUpRight size={18} />
-
-                    에스컬레이터
-
-                </button>
+                })}
 
             </div>
 
@@ -440,7 +340,7 @@ function EditorToolbar({
 
                     onClick={resetAll}
 
-                    title="이 층의 방/벽/문/구조물을 전부 삭제합니다"
+                    title="이 층의 모든 구역을 전부 삭제합니다"
 
                 >
 
@@ -546,7 +446,7 @@ function EditorToolbar({
 
                     onClick={() => setGroupSelect(!groupSelect)}
 
-                    title="배치도 전체(방+벽+문)를 감싸는 모서리 핸들을 표시합니다 — 드래그하면 전체가 비율대로 확대/축소됩니다"
+                    title="배치도 전체를 감싸는 모서리 핸들을 표시합니다 — 드래그하면 전체가 비율대로 확대/축소됩니다"
 
                 >
 

@@ -32,13 +32,15 @@ function SystemStatus() {
         },
         {
             title: "Database",
-            status: "Connected",
+            status: online ? "Connected" : "Disconnected",
             icon: Database,
+            danger: !online,
         },
         {
             title: "Security",
-            status: "Secure",
+            status: online ? "Secure" : "Unknown",
             icon: ShieldCheck,
+            danger: !online,
         },
     ];
 

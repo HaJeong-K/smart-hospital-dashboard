@@ -8,16 +8,11 @@ import { STATUS_META } from "../../data/floorsData";
 function RoomEditor({ rooms, selectedRoom, setSelectedRoom, setRooms }) {
     const [keyword, setKeyword] = useState("");
 
+    // 환자 실명은 다루지 않으므로(2026-07-26 피드백), 검색은 호실 번호 기준으로만 동작한다.
     const filtered = useMemo(() => {
         const q = keyword.trim().toLowerCase();
         if (!q) return rooms;
-        return rooms.filter((room) => {
-            const roomNo = String(room.roomNo || "").toLowerCase();
-            const patientNames = (room.beds || [])
-                .map((b) => (b.patient?.name || "").toLowerCase())
-                .join(" ");
-            return roomNo.includes(q) || patientNames.includes(q);
-        });
+        return rooms.filter((room) => String(room.roomNo || "").toLowerCase().includes(q));
     }, [rooms, keyword]);
 
     const removeRoom = (e, room) => {
@@ -32,7 +27,7 @@ function RoomEditor({ rooms, selectedRoom, setSelectedRoom, setRooms }) {
             <div className="room-editor-header">
                 <h2>병실 목록</h2>
                 <span style={{ color: "var(--text-secondary)", fontSize: 12.5 }}>
-                    총 {rooms.length}개 · 캔버스에서 Polygon을 그려 새 병실을 추가하세요
+                    총 {rooms.length}개 · 위 툴바에서 구역 유형을 고르고 캔버스에 드래그해서 추가하세요
                 </span>
             </div>
 
@@ -40,7 +35,7 @@ function RoomEditor({ rooms, selectedRoom, setSelectedRoom, setRooms }) {
                 <Search size={16} />
                 <input
                     type="text"
-                    placeholder="호실 / 환자명 검색"
+                    placeholder="호실 검색"
                     value={keyword}
                     onChange={(e) => setKeyword(e.target.value)}
                 />

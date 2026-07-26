@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Bell, ShieldAlert, HeartPulse, MoonStar, Radar, X } from "lucide-react";
 
 import { useDashboardStore } from "../../store/useDashboardStore";
@@ -53,6 +54,13 @@ function playSiren() {
 // 새 알람이 store.alarms에 추가될 때마다 토스트를 띄우고 일정 시간 후 자동으로 사라진다.
 // 설정(⚙ 알림) 탭의 "팝업 알림"/"소리 알림" on-off를 그대로 반영한다.
 function NotificationToast() {
+    const { pathname } = useLocation();
+    // Monitoring(관제) 화면은 배치도/알람 패널이 이미 "지금 활성 알람이 있는지"를 항상
+    // 보여주고 있어서, 우측 하단에 뜨는 "새로운 알림이 없습니다" 안내까지 겹치면 정보가
+    // 중복돼 보인다는 피드백에 따라 이 화면에서만 idle(알림 없음) 상태 표시를 끈다 —
+    // 실제 알람이 새로 발생했을 때 뜨는 토스트 자체는 다른 화면과 동일하게 계속 뜬다
+    // (2026-07-26 피드백).
+    const isMonitoring = pathname === "/";
     const alarms = useDashboardStore((s) => s.alarms);
     const notificationSettings = useDashboardStore((s) => s.notificationSettings);
     const [toasts, setToasts] = useState([]);
@@ -94,6 +102,7 @@ function NotificationToast() {
     if (!notificationSettings.popup) return null;
 
     if (toasts.length === 0) {
+        if (isMonitoring) return null;
         return (
             <div className="notification-toast idle">
                 <Bell size={18} />

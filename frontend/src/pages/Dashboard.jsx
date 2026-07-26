@@ -17,21 +17,16 @@ import RoomFilter from "../components/dashboard/RoomFilter";
 import FloorPicker from "../components/dashboard/FloorPicker";
 import SearchBar from "../components/layout/Header/SearchBar";
 
-// 병실/환자 검색어로 방을 걸러낸 floor 객체를 새로 만든다 — 상태 필터(RoomFilter)와 달리
+// 병실 번호 검색어로 방을 걸러낸 floor 객체를 새로 만든다 — 상태 필터(RoomFilter)와 달리
 // 검색은 "찾고 있는 특정 방"을 좁히는 용도라 일치하지 않는 방을 화면에서 제외한다.
+// 환자 실명은 다루지 않으므로(2026-07-26 피드백) 검색은 호실 번호 기준으로만 동작한다.
 function applySearch(floor, keyword) {
     if (!floor) return floor;
     const q = keyword.trim().toLowerCase();
     if (!q) return floor;
     return {
         ...floor,
-        rooms: floor.rooms.filter((room) => {
-            const roomNo = String(room.roomNo || "").toLowerCase();
-            const patientNames = (room.beds || [])
-                .map((b) => (b.patient?.name || "").toLowerCase())
-                .join(" ");
-            return roomNo.includes(q) || patientNames.includes(q);
-        }),
+        rooms: floor.rooms.filter((room) => String(room.roomNo || "").toLowerCase().includes(q)),
     };
 }
 
@@ -124,7 +119,7 @@ function Dashboard() {
             <TopToolbar>
                 <SearchBar
                     className="toolbar-search"
-                    placeholder="병실 / 환자 검색"
+                    placeholder="병실 검색"
                     value={keyword}
                     onChange={setKeyword}
                 />

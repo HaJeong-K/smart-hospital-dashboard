@@ -1,4 +1,10 @@
-import { ROOM_TYPES } from "../data/floorsData";
+import { ROOM_TYPES, ALARM_TYPE_LABEL, ANOMALY_LABEL } from "../data/floorsData";
+
+// 알람으로 뜰 수 있는 모든 표시 라벨(낙상 감지/호흡 이상/움직임 없음/센서 오류/이상탐지) —
+// getEventTypeBreakdown과 getTimeOfDayStats가 "발생한 적 없는 유형도 0건으로 항상 함께
+// 보여준다"는 규칙을 공유하기 위한 단일 목록이다. 알람 유형이 늘어나도 이 한 곳만
+// 늘리면 두 통계에 자동으로 반영된다.
+const EVENT_TYPE_LABELS = [...Object.values(ALARM_TYPE_LABEL), ANOMALY_LABEL];
 
 // hospital.floors 전체를 순회하며 {floor, room} 평탄화 배열로
 export function flattenRooms(floors) {
@@ -46,6 +52,24 @@ export function topRiskPatients(floors, limit = 10) {
         .slice(0, limit);
 }
 
+// 담당자가 "고위험 병실"로 직접 지정한 병실만 모아, 그 안의 환자 누적 낙상×2+호흡이상
+// 합산 점수가 높은 순으로 정렬한다(topRiskPatients와 동일한 점수 기준을 병실 단위로
+// 합산 — 2026-07-26 피드백).
+export function topHighRiskRooms(floors, limit = 10) {
+    return flattenRooms(floors)
+        .filter(({ room }) => room.type === "patient" && room.isHighRiskRoom)
+        .map(({ floor, room }) => {
+            const score = (room.beds || []).reduce((sum, bed) => {
+                if (!bed.patient) return sum;
+                return sum + (bed.patient.fallCount || 0) * 2 + (bed.patient.breathCount || 0);
+            }, 0);
+            const occupied = (room.beds || []).filter((b) => b.patient).length;
+            return { floorId: floor.id, floorName: floor.name, roomId: room.id, roomNo: room.roomNo, bedCount: room.beds?.length || 0, occupied, score };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit);
+}
+
 export function getFacilityStats(floors) {
     const all = flattenRooms(floors);
     const patientRooms = all.filter(({ room }) => room.type === "patient");
@@ -78,28 +102,6 @@ export function getFacilityStats(floors) {
     };
 }
 
-// room/bed id 문자열 기반 결정적(의사난수) 값 — 실제 센서 연동 전까지 화면 표시용 임시 활력징후
-function hashSeed(str) {
-    let h = 0;
-    for (let i = 0; i < String(str).length; i++) {
-        h = (h << 5) - h + String(str).charCodeAt(i);
-        h |= 0;
-    }
-    return Math.abs(h);
-}
-
-export function mockVitals(bedId, status) {
-    const seed = hashSeed(bedId);
-    const baseHr = 66 + (seed % 20);
-    const baseRr = 14 + (seed % 6);
-    const isAlert = status === "warning" || status === "danger";
-    return {
-        heartRate: isAlert ? baseHr + 26 : baseHr,
-        respRate: isAlert ? baseRr + 7 : baseRr,
-        activity: status === "inactive" ? "움직임 없음" : isAlert ? "급격한 변화 감지" : seed % 3 === 0 ? "낮음" : "정상",
-    };
-}
-
 function isSameDay(iso, reference) {
     const d = new Date(iso);
     return (
@@ -110,17 +112,16 @@ function isSameDay(iso, reference) {
 }
 
 // "모니터링" 탭 전용 집계 — 대시보드(층별 배치도)와는 별개로, 시스템 전체의
-// 관제 지표(평균 호흡수/관제 중 환자 수/센서 연결률/오늘 위험 발생 건수/Critical 이벤트 비율)를 계산한다.
+// 관제 지표(관제 중 환자 수/센서 연결률/오늘 위험 발생 건수)를 계산한다.
 export function getMonitoringStats(floors, eventLog, connectionStatus) {
     let monitoredPatients = 0;
-    let respSum = 0;
     let totalZones = 0;
     let sensorErrorZones = 0;
 
     for (const floor of floors) {
         for (const room of floor.rooms) {
             // "센서 없음"으로 지정한 방은 실제로 센서가 없다는 뜻이므로, 관제 지표(관제 중
-            // 환자 수/평균 호흡수/센서 연결률)에도 집계하지 않는다 — 안 그러면 실제보다
+            // 환자 수/센서 연결률)에도 집계하지 않는다 — 안 그러면 실제보다
             // 관제되는 환자 수가 부풀려 보인다 (2026-07-25 피드백, 심각 #3).
             if (room.status.room === "unmonitored") continue;
 
@@ -130,15 +131,10 @@ export function getMonitoringStats(floors, eventLog, connectionStatus) {
 
             if (room.type !== "patient") continue;
             for (const bed of room.beds || []) {
-                if (!bed.patient) continue;
-                monitoredPatients += 1;
-                const zone = zones.find((z) => z.id === bed.zoneId);
-                respSum += mockVitals(bed.id, zone?.status || "normal").respRate;
+                if (bed.patient) monitoredPatients += 1;
             }
         }
     }
-
-    const avgRespRate = monitoredPatients > 0 ? respSum / monitoredPatients : 0;
 
     // 센서 연결률: 서버 연결이 끊기면 전체 센서가 오프라인으로 간주되고,
     // 연결된 상태에서는 "센서 오류(sensor)" 상태인 존을 제외한 비율로 계산한다.
@@ -155,7 +151,6 @@ export function getMonitoringStats(floors, eventLog, connectionStatus) {
     const todayAlertCount = todayOccurred.length;
 
     return {
-        avgRespRate,
         monitoredPatients,
         sensorConnectionRate,
         todayAlertCount,
@@ -242,8 +237,11 @@ export function getRoomFrequencyByType(eventLog, type, limit = 8) {
 }
 
 // 하루를 4개 시간대(심야 0-6시/오전 6-12시/오후 12-18시/저녁 18-24시)로 나눠 각 시간대에
-// 낙상/호흡이상/전체 이벤트가 몇 건 발생했는지 집계한다 — "야간에 특히 낙상이 몰린다" 같은
-// 패턴을 하루 중 시각 기준으로 보여준다(일/주/월 추이는 "언제 날짜"인지만 보여줘서 겹치지 않음).
+// 유형별(낙상/호흡이상/움직임없음/센서오류/이상탐지) 이벤트가 몇 건 발생했는지 집계한다 —
+// "야간에 특히 낙상이 몰린다" 같은 패턴을 하루 중 시각 기준으로 보여준다(일/주/월 추이는
+// "언제 날짜"인지만 보여줘서 겹치지 않음). 예전에는 낙상/호흡이상 두 유형만 세었는데,
+// 움직임없음/센서오류/이상탐지도 시간대별로 몇 건인지 보고 싶다는 2026-07-26 피드백에
+// 따라 5가지 유형을 전부 counts에 담는다(발생한 적 없는 유형은 0으로 채워짐).
 const TIME_SLOTS = [
     { key: "dawn", label: "심야 (0-6시)", from: 0, to: 6 },
     { key: "morning", label: "오전 (6-12시)", from: 6, to: 12 },
@@ -252,15 +250,18 @@ const TIME_SLOTS = [
 ];
 
 export function getTimeOfDayStats(eventLog) {
-    const buckets = TIME_SLOTS.map((slot) => ({ ...slot, total: 0, fall: 0, breath: 0 }));
+    const buckets = TIME_SLOTS.map((slot) => ({
+        ...slot,
+        total: 0,
+        counts: Object.fromEntries(EVENT_TYPE_LABELS.map((label) => [label, 0])),
+    }));
     for (const e of eventLog) {
         if (e.action !== "occurred") continue;
         const hour = new Date(e.time).getHours();
         const bucket = buckets.find((b) => hour >= b.from && hour < b.to);
         if (!bucket) continue;
         bucket.total += 1;
-        if (e.type === "fall") bucket.fall += 1;
-        if (e.type === "breath") bucket.breath += 1;
+        bucket.counts[e.typeLabel] = (bucket.counts[e.typeLabel] || 0) + 1;
     }
     return buckets;
 }
@@ -280,28 +281,48 @@ export function getZoneTypeStats(eventLog) {
         .sort((a, b) => b.count - a.count);
 }
 
-// 평균 호흡수 변화 추이 — 실제 활력징후 시계열 로그가 아직 없으므로(60GHz 레이더 미연결,
-// 버추얼 인터페이스 단계), 현재 평균 호흡수를 기준으로 날짜별 시드 기반 참고용 추이를 만든다.
-// 실제 센서 이력이 연동되면 이 함수만 실제 시계열 조회로 교체하면 된다.
-export function getRespirationTrend(floors, days = 7) {
-    const patients = flattenPatients(floors);
-    if (patients.length === 0) return [];
-
-    const base = patients.reduce((sum, p) => sum + mockVitals(p.bed.id, "normal").respRate, 0) / patients.length;
-
-    const out = [];
-    const now = new Date();
-    for (let i = days - 1; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(d.getDate() - i);
-        const seed = hashSeed(d.toISOString().slice(0, 10));
-        const wiggle = (seed % 5) - 2; // -2 ~ +2 회/분 사이 흔들림
-        out.push({
-            label: d.toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }),
-            value: Math.round((base + wiggle) * 10) / 10,
-        });
+// 이벤트 유형별(낙상/호흡이상/움직임없음/센서오류/이상탐지) 발생 건수 — typeLabel
+// 기준으로 집계하므로, 공석 침대에서 발생해 "이상탐지"로 표시되는 이벤트도 낙상/호흡이상
+// 등과 뒤섞이지 않고 별도 항목으로 자연스럽게 잡힌다 (2026-07-26 피드백). 아직 한 번도
+// 발생하지 않은 유형(예: 센서 오류)도 0건으로 항상 함께 보여준다 — 그래야 "그 유형은
+// 아직 하나도 없다"는 것 자체가 하나의 정보로 눈에 들어온다(2026-07-26 피드백: 모든
+// 통계치를 다 볼 수 있어야 한다는 요청). 항상 같은 순서로 나열해 여러 번 봐도 같은
+// 위치에서 같은 유형을 찾을 수 있게 한다.
+export function getEventTypeBreakdown(eventLog) {
+    const counts = new Map(EVENT_TYPE_LABELS.map((label) => [label, 0]));
+    for (const e of eventLog) {
+        if (e.action !== "occurred") continue;
+        counts.set(e.typeLabel, (counts.get(e.typeLabel) || 0) + 1);
     }
-    return out;
+    return EVENT_TYPE_LABELS.map((label) => ({ label, count: counts.get(label) || 0 }));
+}
+
+const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
+
+// 요일별 발생 분포 — 시간대별(getTimeOfDayStats, 하루 중 몇 시)과는 다른 축으로,
+// 특정 요일에 이벤트가 몰리는 패턴(주말 인력 배치 참고용 등)이 있는지 확인한다.
+export function getDayOfWeekStats(eventLog) {
+    const counts = WEEKDAY_LABELS.map((label) => ({ label, count: 0 }));
+    for (const e of eventLog) {
+        if (e.action !== "occurred") continue;
+        counts[new Date(e.time).getDay()].count += 1;
+    }
+    return counts;
+}
+
+// 공석 침대에서 발생해 "이상탐지"로 표시된 이벤트만 모아 위치별로 집계한다 — 특정 구역에서
+// 반복된다면 센서 오작동이나 미승인 출입 가능성을 점검해야 한다는 신호다 (2026-07-26 피드백,
+// "이상탐지" 원칙 도입과 함께 추가된 전용 분석 항목).
+export function getAnomalyLocations(eventLog, limit = 8) {
+    const counts = new Map();
+    for (const e of eventLog) {
+        if (e.action !== "occurred" || e.typeLabel !== ANOMALY_LABEL) continue;
+        const key = `${e.floorId}::${e.roomId}::${e.zoneId}`;
+        const row = counts.get(key) || { key, floorName: e.floorName, roomNo: e.roomNo, zoneLabel: e.zoneLabel, count: 0 };
+        row.count += 1;
+        counts.set(key, row);
+    }
+    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, limit);
 }
 
 // 오탐(false_alarm) 처리 시 해당 구역(zone)에 누적되는 "센서 오류 의심 횟수"를 집계한다.

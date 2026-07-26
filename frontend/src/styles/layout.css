@@ -84,7 +84,7 @@
 
 .logo-text h2{
 
-    font-size:20px;
+    font-size:21px;
 
     font-weight:700;
 
@@ -100,7 +100,7 @@
 
     color:var(--text-secondary);
 
-    font-size:13px;
+    font-size:14px;
 
 }
 
@@ -130,7 +130,7 @@
 
     color:var(--text-secondary);
 
-    font-size:14px;
+    font-size:15px;
 
 }
 
@@ -232,7 +232,7 @@
 
     color:var(--text);
 
-    font-size:18px;
+    font-size:19px;
 
 }
 
@@ -240,7 +240,7 @@
 
     color:var(--text-secondary);
 
-    font-size:13px;
+    font-size:14px;
 
     margin-top:5px;
 
@@ -280,7 +280,7 @@
 
     color:var(--text);
 
-    font-size:15px;
+    font-size:16px;
 
     cursor:pointer;
 
@@ -378,11 +378,11 @@
 }
 
 .content--fixed .kpi-card span{
-    font-size:10px;
+    font-size:11px;
 }
 
 .content--fixed .kpi-card h2{
-    font-size:15px;
+    font-size:16px;
     margin-top:2px;
 }
 
@@ -398,16 +398,16 @@
 }
 
 .content--fixed .kpi-unit{
-    font-size:10px;
+    font-size:11px;
 }
 
 .content--fixed .kpi-desc{
     margin-top:2px;
-    font-size:10px;
+    font-size:11px;
 }
 
 .content--fixed .kpi-desc{
-    font-size:10.5px;
+    font-size:11.5px;
     margin-top:4px;
 }
 
@@ -416,12 +416,12 @@
 }
 
 .content--fixed .toolbar-left .toolbar-search input{
-    font-size:13px;
+    font-size:14px;
 }
 
 .content--fixed .top-toolbar .toolbar-button{
     padding:8px 13px;
-    font-size:12.5px;
+    font-size:13.5px;
 }
 
 .content--fixed .top-toolbar .toolbar-button.icon-only{
@@ -430,7 +430,7 @@
 
 .content--fixed .room-filter button{
     padding:7px 13px;
-    font-size:12px;
+    font-size:13px;
 }
 
 .content--fixed .floor-header{
@@ -439,7 +439,7 @@
 }
 
 .content--fixed .floor-header h2{
-    font-size:15px;
+    font-size:16px;
     gap:8px;
 }
 
@@ -448,7 +448,7 @@
 }
 
 .content--fixed .floor-legend div{
-    font-size:11.5px;
+    font-size:12.5px;
 }
 
 .content--fixed .patient-header{
@@ -461,13 +461,16 @@
     height:38px;
 }
 
+/* Patient Information/Event Timeline 영역 글자가 다른 화면보다 유독 작아 읽기 불편하다는
+   피드백(2026-07-26)에 따라, 압축 모드 전용 크기를 한 단계 더 올렸다 — 안쪽 목록은 이미
+   자체 스크롤(.patient-panel-body/.event-list)이 있어 글자가 커져도 화면이 넘치지 않는다. */
 .content--fixed .patient-header h2{
-    font-size:14px;
+    font-size:17px;
     margin-bottom:2px;
 }
 
 .content--fixed .patient-header span{
-    font-size:10.5px;
+    font-size:13.5px;
 }
 
 .content--fixed .patient-card{
@@ -481,11 +484,11 @@
 }
 
 .content--fixed .patient-row span{
-    font-size:11px;
+    font-size:14px;
 }
 
 .content--fixed .patient-row strong{
-    font-size:12px;
+    font-size:15px;
 }
 
 .content--fixed .patient-empty-icon{
@@ -494,11 +497,11 @@
 }
 
 .content--fixed .patient-empty h2{
-    font-size:13px;
+    font-size:16px;
 }
 
 .content--fixed .patient-empty p{
-    font-size:11px;
+    font-size:14px;
 }
 
 .content--fixed .alarm-header{
@@ -506,12 +509,14 @@
     gap:8px;
 }
 
+/* Alarm 패널도 Patient Information/Event Timeline과 같은 이유로 압축 모드 전용 크기를
+   한 단계 더 올렸다 (2026-07-26 피드백). */
 .content--fixed .alarm-header h2{
-    font-size:14px;
+    font-size:17px;
 }
 
 .content--fixed .alarm-count{
-    font-size:11px;
+    font-size:14px;
 }
 
 .content--fixed .alarm-card{
@@ -520,20 +525,20 @@
 }
 
 .content--fixed .alarm-info strong{
-    font-size:12px;
+    font-size:15px;
 }
 
 .content--fixed .alarm-info span{
-    font-size:10.5px;
+    font-size:13.5px;
 }
 
 .content--fixed .alarm-card small{
-    font-size:10.5px;
+    font-size:13.5px;
 }
 
 .content--fixed .alarm-resolve-btn{
     padding:4px 7px;
-    font-size:11px;
+    font-size:14px;
 }
 
 .content--fixed .event-title{
@@ -541,7 +546,7 @@
 }
 
 .content--fixed .event-title h3{
-    font-size:14px;
+    font-size:17px;
 }
 
 .content--fixed .event-item{
@@ -550,11 +555,11 @@
 }
 
 .content--fixed .event-content strong{
-    font-size:11px;
+    font-size:14px;
 }
 
 .content--fixed .event-content span{
-    font-size:10.5px;
+    font-size:13.5px;
 }
 
 /* ===========================
@@ -632,7 +637,7 @@
 
     color:var(--text-secondary);
 
-    font-size:13px;
+    font-size:14px;
 
     margin-bottom:5px;
 
@@ -642,7 +647,7 @@
 
     color:var(--success);
 
-    font-size:15px;
+    font-size:16px;
 
 }
 
@@ -698,7 +703,7 @@
 
     color:var(--text-secondary);
 
-    font-size:14px;
+    font-size:15px;
 
 }
 
@@ -831,7 +836,7 @@
 
     color:var(--text);
 
-    font-size:15px;
+    font-size:16px;
 
 }
 
@@ -945,7 +950,7 @@
     padding:0 5px;
     border-radius:999px;
     background:rgba(255,255,255,.28);
-    font-size:11.5px;
+    font-size:12.5px;
     font-weight:700;
 }
 
@@ -969,7 +974,7 @@
     padding:4px 6px 8px;
     margin-bottom:4px;
     border-bottom:1px solid var(--border);
-    font-size:12.5px;
+    font-size:13.5px;
     font-weight:700;
     color:var(--text-secondary);
 }
@@ -981,7 +986,7 @@
     border:none;
     background:transparent;
     color:var(--primary);
-    font-size:11.5px;
+    font-size:12.5px;
     font-weight:600;
     cursor:pointer;
     padding:2px 4px;
@@ -1004,7 +1009,7 @@
     flex-direction:column;
     gap:4px;
     padding:6px;
-    font-size:12.5px;
+    font-size:13.5px;
     color:var(--text-secondary);
 }
 
@@ -1014,7 +1019,7 @@
     color:var(--text);
     border-radius:8px;
     padding:7px 8px;
-    font-size:13px;
+    font-size:14px;
 }
 
 .status-filter-option{
@@ -1023,7 +1028,7 @@
     gap:8px;
     padding:8px 6px;
     border-radius:8px;
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text);
     cursor:pointer;
 }
@@ -1073,7 +1078,7 @@
 
     color:var(--text);
 
-    font-size:20px;
+    font-size:21px;
 
     font-weight:600;
 
@@ -1224,7 +1229,7 @@
     gap:6px;
     flex-shrink:0;
     padding:8px 14px;
-    font-size:13px;
+    font-size:14px;
     font-weight:700;
     color:var(--text-secondary);
     border-bottom:1px solid var(--border);
@@ -1282,7 +1287,7 @@
 
     gap:10px;
 
-    font-size:22px;
+    font-size:23px;
 
     color:var(--text);
 
@@ -1328,7 +1333,7 @@
 
     gap:8px;
 
-    font-size:14px;
+    font-size:15px;
 
     color:var(--text);
 
@@ -1475,7 +1480,7 @@
 
     fill:white;
 
-    font-size:18px;
+    font-size:19px;
 
     font-weight:700;
 
@@ -1490,6 +1495,15 @@
 ========================================================== */
 
 .room-tooltip{
+
+    /* 툴팁을 모든 방보다 위에 그리도록 바꾸면서(2026-07-26 피드백), 호버 중인 방 위에
+       툴팁 박스 자체가 겹쳐 마우스 포인터를 가리는 경우가 생겼다 — 포인터가 방 위에
+       그대로 있어도 실제로는 툴팁 DOM 위에 있게 되어 mouseleave가 발생하고, 툴팁이
+       사라지면 다시 방이 드러나 mouseenter가 발생하는 깜빡임(hover flicker) 때문에
+       팝업이 아예 안 뜨는 것처럼 보이는 버그가 있었다. 툴팁은 정보 표시 전용이라
+       pointer-events를 꺼서 마우스 이벤트가 항상 그 아래 방으로 그대로 통과하게 한다.
+    */
+    pointer-events:none;
 
     width:170px;
 
@@ -1523,13 +1537,13 @@
 
     margin-bottom:8px;
 
-    font-size:15px;
+    font-size:16px;
 
 }
 
 .room-tooltip div{
 
-    font-size:14px;
+    font-size:15px;
 
 }
 
@@ -1541,7 +1555,7 @@
 
     color:#9ca3af;
 
-    font-size:13.5px;
+    font-size:14.5px;
 
 }
 
@@ -1560,58 +1574,6 @@
         opacity:1;
 
         transform:translateY(0);
-
-    }
-
-}
-
-/* ==========================================================
-   SENSOR
-========================================================== */
-
-.sensor-icon{
-
-    width:26px;
-
-    height:26px;
-
-    display:flex;
-
-    justify-content:center;
-
-    align-items:center;
-
-    border-radius:50%;
-
-    color:#ef4444;
-
-    animation:radarPulse 2s infinite;
-
-}
-
-@keyframes radarPulse{
-
-    0%{
-
-        transform:scale(1);
-
-        opacity:1;
-
-    }
-
-    50%{
-
-        transform:scale(1.3);
-
-        opacity:.45;
-
-    }
-
-    100%{
-
-        transform:scale(1);
-
-        opacity:1;
 
     }
 
@@ -1740,13 +1702,13 @@
 
 .patient-empty h2{
     margin:0;
-    font-size:16px;
+    font-size:17px;
     color:var(--text);
 }
 
 .patient-empty p{
     margin:0;
-    font-size:13.5px;
+    font-size:14.5px;
     line-height:1.6;
     color:var(--text-secondary);
 }
@@ -1813,7 +1775,7 @@
 
 .patient-header h2{
 
-    font-size:20px;
+    font-size:21px;
 
     color:var(--text);
 
@@ -1825,7 +1787,7 @@
 
     color:var(--text-secondary);
 
-    font-size:13px;
+    font-size:14px;
 
 }
 
@@ -1872,7 +1834,7 @@
 
 .patient-bed-summary span{
     color:var(--text-secondary);
-    font-size:14px;
+    font-size:15px;
 }
 
 .patient-bed-summary .bed-vacant{
@@ -1928,7 +1890,7 @@
 
     color:var(--text-secondary);
 
-    font-size:14px;
+    font-size:15px;
 
 }
 
@@ -2062,7 +2024,7 @@
 
     color:var(--text-secondary);
 
-    font-size:13px;
+    font-size:14px;
 
 }
 
@@ -2070,8 +2032,16 @@
 
     color:var(--text-secondary);
 
-    font-size:13.5px;
+    font-size:14.5px;
 
+}
+
+/* 발생 시각을 카드 오른쪽 끝(아이콘과 나란히 세로 중앙 정렬)이 아니라, 유형(낙상 감지/
+   호흡 이상 등) 바로 아래 한 줄로 보이게 한다 — .alarm-info 안으로 옮겨서 렌더링한다
+   (2026-07-26 피드백). */
+.alarm-info small{
+    display:block;
+    margin:4px 0 8px;
 }
 
 /* 하드코딩 헥스값 대신 STATUS_META와 같은 CSS 변수를 참조한다 — 예전엔 --room-sensor
@@ -2150,7 +2120,7 @@
 
     color:var(--text);
 
-    font-size:18px;
+    font-size:19px;
 
 }
 
@@ -2210,7 +2180,7 @@
 
     color:var(--text);
 
-    font-size:14px;
+    font-size:15px;
 
 }
 
@@ -2218,7 +2188,7 @@
 
     color:var(--text-secondary);
 
-    font-size:13.5px;
+    font-size:14.5px;
 
 }
 
@@ -2365,7 +2335,7 @@
 
     border-radius:999px;
 
-    font-size:13.5px;
+    font-size:14.5px;
 
     font-weight:700;
 
@@ -2804,19 +2774,19 @@ button,
 
     color:var(--text);
 
-    font-size:22px;
+    font-size:23px;
 
 }
 
 .logo-upload p{
 
-    font-size:15px;
+    font-size:16px;
 
 }
 
 .logo-upload small{
 
-    font-size:13px;
+    font-size:14px;
 
     color:var(--text-secondary);
 
@@ -2960,7 +2930,7 @@ button,
 
     background:transparent;
 
-    font-size:22px;
+    font-size:23px;
 
     font-weight:700;
 
@@ -3040,7 +3010,7 @@ button,
 
 .room-editor-header h2{
 
-    font-size:22px;
+    font-size:23px;
 
 }
 
@@ -3189,7 +3159,7 @@ button,
 
     color:var(--text-secondary);
 
-    font-size:13px;
+    font-size:14px;
 
 }
 
@@ -3227,7 +3197,7 @@ button,
     border:1px solid var(--border);
     background:var(--surface2);
     color:var(--text);
-    font-size:13px;
+    font-size:14px;
     font-weight:600;
     cursor:pointer;
     white-space:nowrap;
@@ -3298,7 +3268,7 @@ button,
 .page-title p{
     margin:0;
     color:var(--text-secondary);
-    font-size:13px;
+    font-size:14px;
 }
 
 .page-wrap{
@@ -3336,7 +3306,7 @@ button,
 }
 
 .hospital-card-header h2{
-    font-size:16px;
+    font-size:17px;
     margin:0;
 }
 
@@ -3360,7 +3330,7 @@ button,
     display:flex;
     flex-direction:column;
     gap:6px;
-    font-size:14px;
+    font-size:15px;
     color:var(--text-secondary);
 }
 
@@ -3374,7 +3344,7 @@ button,
     color:var(--text);
     border-radius:10px;
     padding:10px 12px;
-    font-size:13.5px;
+    font-size:14.5px;
     outline:none;
 }
 
@@ -3433,12 +3403,12 @@ button,
 }
 
 .summary-card span{
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
 }
 
 .summary-card strong{
-    font-size:22px;
+    font-size:23px;
 }
 
 /* ---- Floor Editor ---- */
@@ -3464,12 +3434,12 @@ button,
 }
 
 .editor-header-left h1{
-    font-size:18px;
+    font-size:19px;
     margin:0;
 }
 
 .editor-header-left span{
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
 }
 
@@ -3487,7 +3457,7 @@ button,
     background:var(--surface2);
     border:1px solid var(--border);
     border-radius:10px;
-    font-size:14px;
+    font-size:15px;
     color:var(--text-secondary);
 }
 
@@ -3505,7 +3475,7 @@ button,
     border:1px solid var(--border);
     border-radius:14px;
     padding:12px 18px;
-    font-size:13px;
+    font-size:14px;
     color:var(--text-secondary);
 }
 
@@ -3522,7 +3492,7 @@ button,
     background:transparent;
     color:var(--text);
     font-weight:700;
-    font-size:14px;
+    font-size:15px;
     padding:4px 8px;
     border-radius:8px;
     min-width:80px;
@@ -3559,7 +3529,7 @@ button,
 }
 
 .zoom-text{
-    font-size:14px;
+    font-size:15px;
     color:var(--text-secondary);
     min-width:44px;
     text-align:center;
@@ -3595,7 +3565,7 @@ button,
 .editor-info{
     display:flex;
     gap:12px;
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
     flex-wrap:wrap;
 }
@@ -3635,7 +3605,7 @@ button,
     gap:10px;
     padding:10px 14px;
     border-top:1px solid var(--border);
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
 }
 
@@ -3656,7 +3626,7 @@ button,
     border:1px dashed var(--border);
     border-radius:10px;
     color:var(--text-secondary);
-    font-size:14px;
+    font-size:15px;
 }
 
 /* ---- Room Property (Floor Editor 우측 패널) ---- */
@@ -3683,7 +3653,7 @@ button,
 }
 
 .room-property h2{
-    font-size:15px;
+    font-size:16px;
     margin:0 0 16px;
 }
 
@@ -3698,7 +3668,7 @@ button,
 }
 
 .minimap-preview__label{
-    font-size:12px;
+    font-size:13px;
     font-weight:700;
     color:var(--text-secondary);
     margin-bottom:8px;
@@ -3724,7 +3694,7 @@ button,
     display:flex;
     flex-direction:column;
     gap:6px;
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
 }
 
@@ -3736,7 +3706,7 @@ button,
     color:var(--text);
     border-radius:8px;
     padding:8px 10px;
-    font-size:13px;
+    font-size:14px;
     font-family:inherit;
     outline:none;
 }
@@ -3778,7 +3748,7 @@ button,
     border:none;
     background:transparent;
     color:var(--text);
-    font-size:14px;
+    font-size:15px;
     border-radius:8px;
     cursor:pointer;
     text-align:left;
@@ -3803,6 +3773,51 @@ button,
     background:rgba(239,68,68,.08);
 }
 
+/* 발생 중인 알람 카드 헤더/목록 — 옅은 회색 텍스트가 옅은 배경 위에 얹혀 대비가
+   낮았던 문제를 고쳐, 구역명은 진한 텍스트로 구역·유형을 뚜렷이 구분한다
+   (2026-07-26 피드백). */
+.alarm-active__header{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    color:var(--danger);
+}
+
+.alarm-active__header strong{
+    font-size:15px;
+    font-weight:800;
+}
+
+.alarm-active__list{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+}
+
+.alarm-active__row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding:9px 12px;
+    background:var(--surface);
+    border:1px solid var(--danger);
+    border-radius:10px;
+}
+
+.alarm-active__zone{
+    color:var(--text);
+    font-weight:700;
+    font-size:15px;
+}
+
+.alarm-active__type{
+    color:var(--danger);
+    font-weight:700;
+    font-size:14px;
+    flex-shrink:0;
+}
+
 .patient-actions{
     display:flex;
     gap:8px;
@@ -3822,7 +3837,7 @@ button,
     color:var(--text);
     border-radius:8px;
     padding:8px 10px;
-    font-size:13px;
+    font-size:14px;
     outline:none;
     transition:border-color .15s, box-shadow .15s;
 }
@@ -3839,7 +3854,7 @@ button,
     color:var(--text);
     border-radius:10px;
     padding:10px 12px;
-    font-size:13px;
+    font-size:14px;
     font-family:inherit;
     resize:vertical;
     outline:none;
@@ -3859,7 +3874,7 @@ button,
     margin-left:auto;
     background:var(--danger);
     color:#fff;
-    font-size:13px;
+    font-size:14px;
     font-weight:700;
     border-radius:999px;
     padding:2px 8px;
@@ -3869,7 +3884,14 @@ button,
     display:flex;
     gap:6px;
     margin-top:8px;
-    flex-wrap:wrap;
+    /* "확인 완료"/"오탐" 두 버튼이 항상 같은 줄에 나란히 있어야 한다는 피드백
+       (2026-07-26) — 버튼 자체는 flex:1로 남는 폭을 나눠 가지며 줄바꿈되지 않는다. */
+    flex-wrap:nowrap;
+}
+
+.alarm-actions .alarm-resolve-btn{
+    flex:1;
+    justify-content:center;
 }
 
 .alarm-resolve-btn{
@@ -3881,7 +3903,7 @@ button,
     color:var(--text);
     border-radius:8px;
     padding:5px 9px;
-    font-size:13px;
+    font-size:14px;
     font-weight:600;
     cursor:pointer;
 }
@@ -4031,7 +4053,7 @@ button,
     right:2px;
     background:var(--danger);
     color:#fff;
-    font-size:14px;
+    font-size:15px;
     font-weight:700;
     border-radius:999px;
     min-width:16px;
@@ -4061,6 +4083,12 @@ button,
     flex-wrap:wrap;
 }
 
+/* 로그 분석 서브탭(실시간 알람/이력 조회/통계·분석) — 바로 아래 오는 콘텐츠 박스와
+   버튼 줄이 붙어 보인다는 피드백에 따라 여백을 둔다 (2026-07-26 피드백). */
+.log-subtabs{
+    margin-bottom:16px;
+}
+
 .chip{
     display:inline-flex;
     align-items:center;
@@ -4070,7 +4098,7 @@ button,
     color:var(--text-secondary);
     border-radius:999px;
     padding:7px 13px;
-    font-size:13.5px;
+    font-size:14.5px;
     font-weight:600;
     cursor:pointer;
     transition:.15s;
@@ -4102,7 +4130,7 @@ button,
 
 .panel-section h3{
     margin:0 0 14px;
-    font-size:14.5px;
+    font-size:15.5px;
     display:flex;
     align-items:center;
     gap:6px;
@@ -4120,7 +4148,7 @@ button,
 .data-table{
     width:100%;
     border-collapse:collapse;
-    font-size:14px;
+    font-size:15px;
 }
 
 .data-table th{
@@ -4147,7 +4175,7 @@ button,
     align-items:center;
     padding:3px 9px;
     border-radius:999px;
-    font-size:14px;
+    font-size:15px;
     font-weight:700;
 }
 
@@ -4178,7 +4206,7 @@ button,
 
 /* 알람 확인(ACK) 버튼 — 처리완료(정상해제/오탐/센서이상)와는 별개의 가벼운 인지 표시 */
 .ack-btn{
-    font-size:13px;
+    font-size:14px;
     padding:5px 9px;
 }
 
@@ -4205,7 +4233,7 @@ button,
     display:flex;
     align-items:center;
     gap:8px;
-    font-size:13px;
+    font-size:14px;
     color:var(--text-secondary);
 }
 
@@ -4215,7 +4243,7 @@ button,
     color:var(--text);
     border-radius:8px;
     padding:7px 10px;
-    font-size:13px;
+    font-size:14px;
 }
 
 /* ---- 호실별 관리 (RoomsManager) ---- */
@@ -4247,6 +4275,22 @@ button,
     border-left-color:var(--room-neutral);
 }
 
+/* 담당자가 수동 지정한 "고위험 병실" — border-left는 실시간 상태색(정상/경고/위험 등)
+   전용이라 건드리지 않고, 카드 전체에 얇은 빨간 링을 둘러 별개의 신호로 얹는다
+   (2026-07-26 피드백). */
+.room-manage-item.high-risk{
+    box-shadow: 0 0 0 2px var(--danger) inset;
+}
+
+.room-high-risk-btn{
+    flex-shrink:0;
+    color:var(--text-secondary);
+}
+
+.room-high-risk-btn.active{
+    color:var(--danger);
+}
+
 .room-manage-summary{
     display:flex;
     align-items:center;
@@ -4256,7 +4300,7 @@ button,
 }
 
 .room-manage-type{
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
     background:var(--surface2);
     padding:3px 8px;
@@ -4265,12 +4309,12 @@ button,
 
 .room-manage-patient{
     color:var(--text-secondary);
-    font-size:14px;
+    font-size:15px;
 }
 
 .room-manage-status-badge{
     margin-left:auto;
-    font-size:13.5px;
+    font-size:14.5px;
     font-weight:700;
     color:var(--text-secondary);
 }
@@ -4299,7 +4343,7 @@ button,
     border-radius:10px;
     border:1px solid var(--border);
     background:var(--surface2);
-    font-size:14px;
+    font-size:15px;
 }
 
 /* 병실의 침대 외 존(화장실/샤워장 등) 타일에 삭제 버튼이 같이 붙을 때, 라벨+상태를
@@ -4324,7 +4368,7 @@ button,
     border-radius:10px;
     border:1px dashed var(--border);
     color:var(--text-secondary);
-    font-size:13px;
+    font-size:14px;
 }
 
 .zone-add-row{
@@ -4367,7 +4411,7 @@ button,
 }
 
 .trend-chart__value{
-    font-size:13px;
+    font-size:14px;
     font-weight:700;
     color:var(--text-secondary);
 }
@@ -4388,7 +4432,7 @@ button,
 }
 
 .trend-chart__label{
-    font-size:14px;
+    font-size:15px;
     color:var(--text-secondary);
     white-space:nowrap;
 }
@@ -4412,7 +4456,7 @@ button,
     display:flex;
     align-items:center;
     gap:6px;
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
 }
 
@@ -4435,9 +4479,44 @@ button,
     gap:6px;
     width:180px;
     flex-shrink:0;
-    font-size:14px;
+    font-size:15px;
     color:var(--text-secondary);
 }
+
+/* 시간대별 발생 분포 하단의 "낙상/호흡이상" 요약 줄 — .stat-bar-row/.stat-bar-label을
+   그대로 재사용했더니 그 옆에 Bar가 없는데도 라벨이 180px 고정폭에 눌려 글자가 줄바꿈
+   되며 아래로 밀려 보였다. 옆에 붙는 막대가 없는 순수 텍스트 목록이라 폭 제한 없이
+   한 줄에 넉넉히 표시되도록 별도 클래스로 분리했다 (2026-07-26 피드백).
+   각 줄을 grid의 고정 열 폭으로 나눠, 시간대 라벨 길이가 줄마다 달라도("심야 (0-6시)"
+   vs "오후 (12-18시)") 낙상/호흡이상 수치가 항상 같은 x 위치에서 시작해 세로로 줄
+   맞춰 보이게 한다 (2026-07-26 피드백). */
+.time-slot-summary{
+    margin-top:14px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.time-slot-summary__row{
+    display:grid;
+    /* 열 폭은 JSX에서 인라인 style로 지정한다 — 시간대별 요약이 보여주는 유형 개수가
+       (낙상/호흡이상 2개 → 낙상/호흡이상/움직임없음/센서오류/이상탐지 5개로) 늘어나도
+       여기 CSS를 고칠 필요 없이 항상 유형 개수만큼 열이 생기게 하기 위함
+       (2026-07-26 피드백 — 시간대별 분포에도 모든 유형이 보이도록 확장). */
+    align-items:center;
+    padding:10px 14px;
+    border-radius:10px;
+    background:var(--surface2);
+    font-size:15px;
+    color:var(--text-secondary);
+    line-height:1.5;
+}
+
+.time-slot-summary__label{
+    color:var(--text);
+    font-weight:600;
+}
+
 
 .stat-bar-track{
     flex:1;
@@ -4471,12 +4550,12 @@ button,
     display:flex;
     align-items:center;
     gap:6px;
-    font-size:13.5px;
+    font-size:14.5px;
     font-weight:600;
 }
 
 .toggle-row__desc{
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
     margin-top:4px;
 }
@@ -4519,7 +4598,7 @@ button,
 
 .settings-tab-desc{
     margin:-6px 0 16px;
-    font-size:14px;
+    font-size:15px;
     color:var(--text-secondary);
 }
 
@@ -4542,7 +4621,7 @@ button,
     display:flex;
     flex-direction:column;
     gap:6px;
-    font-size:13px;
+    font-size:14px;
     color:var(--text-secondary);
 }
 
@@ -4553,7 +4632,7 @@ button,
     color:var(--text);
     border-radius:8px;
     padding:10px 12px;
-    font-size:14px;
+    font-size:15px;
     outline:none;
     transition:border-color .15s, box-shadow .15s;
 }
@@ -4572,7 +4651,7 @@ button,
     color:var(--text);
     border-radius:8px;
     padding:7px 10px;
-    font-size:13.5px;
+    font-size:14.5px;
     outline:none;
 }
 
@@ -4587,7 +4666,7 @@ button,
     color:var(--text);
     border-radius:8px;
     padding:8px 10px;
-    font-size:13px;
+    font-size:14px;
     outline:none;
     transition:border-color .15s, box-shadow .15s;
 }
@@ -4630,7 +4709,7 @@ button,
     border:1px solid transparent;
     background:transparent;
     color:var(--text);
-    font-size:13.5px;
+    font-size:14.5px;
     font-weight:600;
     padding:4px 6px;
     border-radius:6px;
@@ -4648,13 +4727,13 @@ button,
     color:var(--text);
     border-radius:8px;
     padding:6px 8px;
-    font-size:14px;
+    font-size:15px;
 }
 
 .user-row__email{
     flex:1;
     color:var(--text-secondary);
-    font-size:13.5px;
+    font-size:14.5px;
 }
 
 @media (max-width: 1200px){
@@ -4697,14 +4776,14 @@ button,
     display:flex;
     align-items:center;
     gap:8px;
-    font-size:15px;
+    font-size:16px;
     font-weight:800;
     margin:0 0 10px;
     color:var(--text);
 }
 
 .floor-group__title span{
-    font-size:13.5px;
+    font-size:14.5px;
     font-weight:600;
     color:var(--text-secondary);
 }
@@ -4735,7 +4814,7 @@ button,
 
 .top-risk-panel__desc{
     margin:-6px 0 14px;
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
 }
 
@@ -4784,7 +4863,7 @@ button,
     display:flex;
     align-items:center;
     justify-content:center;
-    font-size:13.5px;
+    font-size:14.5px;
     font-weight:800;
     flex-shrink:0;
 }
@@ -4800,23 +4879,23 @@ button,
 }
 
 .top-risk-card__name strong{
-    font-size:16px;
+    font-size:17px;
 }
 
 .top-risk-card__name span{
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
 }
 
 .top-risk-loc{
     color:var(--text-secondary);
-    font-size:13.5px;
+    font-size:14.5px;
 }
 
 .top-risk-counts{
     display:flex;
     gap:10px;
-    font-size:13.5px;
+    font-size:14.5px;
 }
 
 .top-risk-count{
@@ -4846,7 +4925,7 @@ button,
 
 .top-risk-summary p{
     margin:0;
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text);
     line-height:1.5;
     display:-webkit-box;
@@ -4862,7 +4941,7 @@ button,
     border-radius:6px;
     background:rgba(var(--primary-rgb),.12);
     color:var(--primary);
-    font-size:12px;
+    font-size:13px;
     font-weight:700;
     vertical-align:1px;
 }
@@ -4882,14 +4961,23 @@ button,
     border-radius:10px;
     border:1px solid var(--border);
     background:var(--surface2);
-    font-size:14px;
+    font-size:15px;
 }
 
 /* 환자 배정/수정 버튼 — 모니터링에 있던 편집 기능을 호실별 관리로 옮겨오면서 추가
    (2026-07-25 피드백). .bed-rank-counts가 이미 margin-left:auto로 남는 공간을 차지하므로
    이 버튼은 자연스럽게 그 뒤(맨 오른쪽)에 붙는다. */
-.bed-rank-edit-btn{
+.bed-rank-edit-btn,
+.bed-rank-move-btn{
     flex-shrink:0;
+}
+
+/* .patient-move-row/.patient-recent-events는 원래 PatientDetailModal 전용이었는데,
+   호실별 관리·환자 관리 화면 통합으로 이 목록(.bed-rank-list) 행 안에서도 그대로
+   재사용된다 (2026-07-26 피드백) — 폭 100%로 줄바꿈되도록만 보정한다. */
+.bed-rank-row > .patient-move-row,
+.bed-rank-row > .patient-recent-events{
+    flex-basis:100%;
 }
 
 .bed-rank-row > .patient-card{
@@ -4914,7 +5002,7 @@ button,
     margin-left:auto;
     display:flex;
     gap:10px;
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
 }
 
@@ -4925,43 +5013,8 @@ button,
 .bed-history-line{
     width:100%;
     margin-top:4px;
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
-}
-
-/* ---- 환자 관리: 확대 층별 배치도 (T23) ---- */
-/* 예전에는 이 카드에 min(78vh,860px)라는 자체 높이 제한이 있어서 Monitoring 대시보드의
-   배치도(.floor-canvas, 부모 그리드 셀에 맞춰 stretch)와 다르게 동작했다 — 대시보드와
-   동일하게 "남는 세로 공간을 전부 차지"하도록 페이지 자체를 flex 세로 레이아웃으로 만들고
-   캔버스 영역이 flex:1로 그 공간을 모두 가져가게 한다 (T55). */
-.patients-page{
-    display:flex;
-    flex-direction:column;
-    height:100%;
-}
-
-.patients-page-canvas{
-    display:flex;
-    flex-direction:column;
-    gap:14px;
-    flex:1;
-    min-height:0;
-}
-
-.patient-floor-canvas{
-    background:var(--surface);
-    border:1px solid var(--border);
-    border-radius:18px;
-    padding:14px;
-    flex:1;
-    min-height:560px;
-}
-
-/* .floor-svg의 기본 규칙(flex:1;width:100%;height:100%)을 그대로 따르게 해서
-   대시보드의 배치도와 동일한 방식으로 남는 공간을 전부 채운다. */
-
-.room.enlarged text{
-    pointer-events:none;
 }
 
 .patient-detail-overlay{
@@ -5028,14 +5081,14 @@ button,
 }
 
 .patient-detail-card__top strong{
-    font-size:15px;
+    font-size:16px;
 }
 
 .patient-detail-card__meta{
     display:grid;
     grid-template-columns:1fr 1fr;
     gap:6px 16px;
-    font-size:14px;
+    font-size:15px;
     color:var(--text-secondary);
 }
 
@@ -5056,7 +5109,7 @@ button,
     gap:4px;
     padding:3px 9px;
     border-radius:999px;
-    font-size:13.5px;
+    font-size:14.5px;
     font-weight:700;
     background:var(--surface);
     border:1px solid var(--border);
@@ -5079,7 +5132,7 @@ button,
     color:var(--text);
     border-radius:8px;
     padding:7px 10px;
-    font-size:14px;
+    font-size:15px;
 }
 
 .patient-recent-events{
@@ -5092,7 +5145,7 @@ button,
     display:flex;
     align-items:center;
     gap:5px;
-    font-size:13.5px;
+    font-size:14.5px;
     font-weight:700;
     color:var(--text-secondary);
     margin-bottom:6px;
@@ -5103,7 +5156,7 @@ button,
     justify-content:space-between;
     gap:10px;
     padding:4px 0;
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
 }
 
@@ -5129,14 +5182,14 @@ button,
 }
 
 .kpi-unit{
-    font-size:14px;
+    font-size:15px;
     font-weight:600;
     color:var(--text-secondary);
 }
 
 .kpi-desc{
     margin-top:8px;
-    font-size:13.5px;
+    font-size:14.5px;
     color:var(--text-secondary);
 }
 

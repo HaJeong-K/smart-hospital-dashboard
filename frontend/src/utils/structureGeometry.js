@@ -16,59 +16,7 @@ export function pointsToString(points) {
         .join(" ");
 }
 
-function uid(prefix = "id") {
-    return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-export function createWall(points, thickness = 0.006) {
-    return { id: uid("wall"), points, thickness };
-}
-
 const DEFAULT_DOOR_WIDTH = 0.03; // 캔버스 폭(1000) 대비 비율 — 약 30 유닛(사람 한 명 지나갈 정도)
-
-export function createDoor(x, y, angle, width = DEFAULT_DOOR_WIDTH) {
-    return { id: uid("door"), x, y, angle, width };
-}
-
-// 계단/엘리베이터 — 문과 마찬가지로 방(room)이 아니라 순수 구조 심볼이다. 사각형 방처럼
-// 드래그로 폴리곤(사각형 4점)을 잡지만, zones/beds/sensors/status 같은 방 데이터는
-// 전혀 갖지 않는다 — 그리려면 유형을 먼저 고르고 사각형을 그은 뒤 심볼이 뜨는 게 아니라,
-// 문처럼 "그 심볼 자체를 놓는" 전용 도구로 바로 생성된다 (2026-07-22 피드백).
-export function createStructure(type, polygon) {
-    return { id: uid(type), type, polygon };
-}
-
-// 클릭 지점(px, py — 캔버스 단위)에서 가장 가까운 벽 세그먼트를 찾아, 그 위로 투영(snap)한
-// 좌표 + 세그먼트 방향(angle, degree)을 돌려준다. 문은 항상 벽 위에만 놓일 수 있다.
-export function findNearestWallPoint(walls, px, py) {
-    let best = null;
-
-    for (const wall of walls || []) {
-        const pts = toCanvasPoints(wall.points);
-        for (let i = 0; i < pts.length - 1; i++) {
-            const [x1, y1] = pts[i];
-            const [x2, y2] = pts[i + 1];
-            const dx = x2 - x1;
-            const dy = y2 - y1;
-            const lenSq = dx * dx + dy * dy;
-            if (lenSq === 0) continue;
-
-            let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
-            t = Math.max(0, Math.min(1, t));
-
-            const sx = x1 + t * dx;
-            const sy = y1 + t * dy;
-            const dist = Math.hypot(px - sx, py - sy);
-
-            if (!best || dist < best.dist) {
-                const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-                best = { dist, x: sx / CANVAS_W, y: sy / CANVAS_H, angle };
-            }
-        }
-    }
-
-    return best;
-}
 
 // 문 기호(door glyph) — 경첩(hinge)에서 벽과 수직 방향으로 뻗은 문짝(leaf) 직선과,
 // 문짝이 닫힌 위치(벽을 따라)까지 이어지는 열림 궤적(호, arc)을 계산한다.

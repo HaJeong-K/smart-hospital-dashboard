@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { X, ShieldAlert, HeartPulse, User, ArrowRightLeft, Clock3 } from "lucide-react";
 
-import { ROOM_TYPES, STATUS_META, RESOLUTION_LABEL } from "../../data/floorsData";
+import { ROOM_TYPES, STATUS_META, RESOLUTION_LABEL, bedCode } from "../../data/floorsData";
 import { formatDateTime } from "../../utils/stats";
 import { useDashboardStore } from "../../store/useDashboardStore";
 
@@ -95,7 +95,7 @@ function PatientDetailModal({ room, floor, onClose }) {
                                     <User size={16} />
                                     <strong>{bed.label}</strong>
                                     {p ? (
-                                        <span>{p.name} · {p.age}세</span>
+                                        <span>{bedCode(floor.id, room.roomNo, bed.label)} · {p.age}세</span>
                                     ) : (
                                         <span className="bed-vacant">공석</span>
                                     )}

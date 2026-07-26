@@ -74,8 +74,8 @@ function Header({ collapsed, setCollapsed }) {
 
                 <button
                     className="icon-button"
-                    onClick={() => navigate("/alarms")}
-                    title="알람 관리"
+                    onClick={() => navigate("/logs")}
+                    title="로그 분석"
                     style={{ position: "relative" }}
                 >
 

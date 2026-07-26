@@ -10,7 +10,7 @@ import {
 
 import { useDashboardStore } from "../../store/useDashboardStore";
 import { formatTime } from "../../utils/stats";
-import { ALARM_TYPE_TO_STATUS } from "../../data/floorsData";
+import { ALARM_TYPE_TO_STATUS, RESOLUTION_LABEL } from "../../data/floorsData";
 
 const ICONS = { fall: ShieldAlert, breath: HeartPulse, inactivity: MoonStar, sensor: Radar };
 
@@ -62,15 +62,19 @@ function AlarmPanel() {
 
                                 <span>
                                     <span className={`legend ${statusKey}`} /> {alarm.typeLabel}
-                                    {alarm.patientName ? ` · ${alarm.patientName}` : ""}
+                                    {alarm.patientCode ? ` · ${alarm.patientCode}` : ""}
                                 </span>
+
+                                <small>
+                                    {formatTime(alarm.time)}
+                                </small>
 
                                 <div className="alarm-actions">
                                     <button
                                         className="alarm-resolve-btn confirm"
                                         onClick={() => resolveAlarm(alarm.id, "confirmed")}
                                     >
-                                        <CheckCircle2 size={14} /> 정상 해제
+                                        <CheckCircle2 size={14} /> {RESOLUTION_LABEL.confirmed}
                                     </button>
                                     <button
                                         className="alarm-resolve-btn false"
@@ -81,12 +85,6 @@ function AlarmPanel() {
                                 </div>
 
                             </div>
-
-                            <small>
-
-                                {formatTime(alarm.time)}
-
-                            </small>
 
                         </div>
 
