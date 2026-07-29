@@ -1,3 +1,10 @@
+// (작성자: 김하정) 260713
+// 기능: 화면 맨 위 헤더 — 병원 이름/앱 이름, 실시간 시계, 다크모드 토글, 알람 개수
+//       배지가 붙은 종 아이콘(누르면 로그 분석으로 이동), 설정 아이콘을 보여준다.
+// 출력: 좌측 로고+병원명, 우측 날짜·시각·테마토글·알람종·설정 아이콘.
+// 사용: react의 useState/useEffect(1초마다 시계 갱신), react-router-dom의
+//       useNavigate(종/설정 아이콘 클릭 시 이동), store/useDashboardStore.js의
+//       alarms.length(활성 알람 개수 배지)/hospital.name.
 import {
     Hospital,
     Bell,

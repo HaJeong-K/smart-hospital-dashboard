@@ -1,11 +1,23 @@
-import { useEffect, useState } from "react";
+// (작성자: 지기석) 260713 최초 작성, 260726 병원/층 관리 탭 + 테스트 알람 기능을
+// 관리자 페이지로 이관
+// 기능: 사이드바 "설정" 메뉴("/settings")의 화면 — 화면 테마, 서버 연결 시뮬레이션,
+//       사용자 및 권한(mock), 알림(팝업/소리), 실제 레이더 센서 서버 연동 설정을
+//       탭으로 묶어 관리한다.
+// 출력: 탭 4개 — 일반(다크모드/서버연결/시스템 상태), 사용자 및 권한(담당자 목록
+//       추가/수정/삭제), 알림(팝업·소리 on/off), 데이터(레이더 센서 게이트웨이 서버
+//       주소/프로토콜 설정 + 구역별 기기 ID 매핑 표).
+// 사용 함수/컴포넌트/라이브러리:
+//   - react의 useState: 현재 탭, 사용자 입력 폼, 연결 테스트 상태.
+//   - hooks/useTheme.js: 다크/라이트 테마 값 읽기·전환.
+//   - store/useDashboardStore.js: connectionStatus/users/notificationSettings/
+//     sensorIntegration 구독 및 해당 액션들.
+//   - components/dashboard/SystemStatus.jsx: FastAPI/Radar/Database/Security
+//     상태 카드(일반 탭 하단).
+import { useState } from "react";
 import {
     Wifi,
     WifiOff,
-    PlayCircle,
-    StopCircle,
     SlidersHorizontal,
-    Building2,
     Users as UsersIcon,
     Bell,
     Database,
@@ -21,11 +33,6 @@ import {
 import useTheme from "../hooks/useTheme";
 import { useDashboardStore } from "../store/useDashboardStore";
 
-import HospitalInfoCard from "../components/hospital/HospitalInfoCard";
-import LogoUploader from "../components/hospital/LogoUploader";
-import FloorManager from "../components/hospital/FloorManager";
-import BuildingManager from "../components/hospital/BuildingManager";
-import SaveHospitalButton from "../components/hospital/SaveHospitalButton";
 import SystemStatus from "../components/dashboard/SystemStatus";
 
 function ToggleRow({ label, desc, on, onToggle }) {
@@ -44,7 +51,6 @@ function ToggleRow({ label, desc, on, onToggle }) {
 
 const TABS = [
     { key: "general", label: "일반", icon: SlidersHorizontal },
-    { key: "hospital", label: "병원 · 층/병동 관리", icon: Building2 },
     { key: "users", label: "사용자 및 권한", icon: UsersIcon },
     { key: "notifications", label: "알림", icon: Bell },
     { key: "data", label: "데이터", icon: Database },
@@ -52,22 +58,20 @@ const TABS = [
 
 const ROLE_OPTIONS = ["관리자", "수간호사", "간호사", "요양보호사"];
 
-// 설정 화면 — 테마/연동 시뮬레이션, 병원·층/병동 관리(구 Hospital Manager 통합),
-// 사용자 및 권한 관리, 알림(소리/팝업) 설정, 레이더 센서 서버 연동을 탭으로 묶어 관리한다.
-// 예전에는 병원/층 관리 화면("/hospital")이 사이드바 어디에도 연결되지 않아 접근할 수
-// 없었는데, 최종 기능 정리안에서 "병원 정보 관리"·"층 및 병동 설정"이 설정의 핵심 기능으로
-// 명시되어 있어 이 화면 안으로 통합했다.
+// 설정 화면 — 테마/연동 시뮬레이션, 사용자 및 권한 관리, 알림(소리/팝업) 설정,
+// 레이더 센서 서버 연동을 탭으로 묶어 관리한다.
+// 병원·층/병동 관리와 테스트 알람 발생 기능은 실제 병원 운영진이 일상적으로 쓰는 기능이
+// 아니라 개발/설치 단계에서만 필요한 관리자 전용 기능이라, 별도 관리자 페이지(/admin)로
+// 옮겼다 (작성자: 지기석, 260726 피드백 반영 6번 — "완전 별도 서버"까지는 아니더라도 최소한 화면/경로는
+// 분리해달라는 요청).
 // "데이터" 탭은 예전에 데모 데이터 초기화 버튼만 있었는데, 실제 병원 납품 시에는 필요
 // 없는 기능이라 제거하고 실제 레이더 센서 게이트웨이와 연동하기 위한 서버 설정 +
-// 구역별 기기 ID 매핑 화면으로 교체했다 (2026-07-18 피드백, T57).
+// 구역별 기기 ID 매핑 화면으로 교체했다 (작성자: 지기석, 260718 피드백 반영, T57).
 function SettingsPage() {
     const { theme, toggleTheme } = useTheme();
     const connectionStatus = useDashboardStore((s) => s.connectionStatus);
     const toggleConnection = useDashboardStore((s) => s.toggleConnection);
-    const triggerRandomAlarm = useDashboardStore((s) => s.triggerRandomAlarm);
     const hospitalName = useDashboardStore((s) => s.hospital.name);
-    const hospital = useDashboardStore((s) => s.hospital);
-    const setHospital = useDashboardStore((s) => s.setHospital);
     const floors = useDashboardStore((s) => s.hospital.floors);
 
     const sensorIntegration = useDashboardStore((s) => s.sensorIntegration);
@@ -83,20 +87,8 @@ function SettingsPage() {
     const updateNotificationSettings = useDashboardStore((s) => s.updateNotificationSettings);
 
     const [tab, setTab] = useState("general");
-    const [autoSim, setAutoSim] = useState(false);
     const [newUser, setNewUser] = useState({ name: "", role: "간호사", email: "" });
     const [testStatus, setTestStatus] = useState(null); // null | "testing" | "success" | "fail"
-
-    // 실제 하드웨어 없이도 시스템이 살아있는 것처럼 보이도록 주기적으로 임의 이벤트를 발생시킨다.
-    // (60GHz 레이더 센서를 실제로 연결하지 않고 버추얼 인터페이스로 동작 — 2026-07-17 피드백)
-    useEffect(() => {
-        if (!autoSim) return;
-        const types = ["fall", "breath", "inactivity", "sensor"];
-        const timer = setInterval(() => {
-            triggerRandomAlarm(types[Math.floor(Math.random() * types.length)]);
-        }, 20000);
-        return () => clearInterval(timer);
-    }, [autoSim, triggerRandomAlarm]);
 
     // 아직 실제 레이더 서버에 연결하지는 않으므로(버추얼 인터페이스 단계), 입력값이
     // 채워져 있는지만 확인하는 수준의 연결 테스트다. 실제 하드웨어 연동 시 이 함수를
@@ -164,44 +156,16 @@ function SettingsPage() {
                                 <span className="switch__knob" />
                             </button>
                         </div>
-
-                        <div className="toggle-row">
-                            <div>
-                                <div className="toggle-row__label">
-                                    {autoSim ? <PlayCircle size={15} /> : <StopCircle size={15} />}
-                                    {" "}자동 이벤트 시뮬레이션
-                                </div>
-                                <div className="toggle-row__desc">
-                                    20초마다 무작위 구역에 낙상/호흡이상/움직임없음/센서오류 이벤트를 발생시켜 관제 화면을 테스트합니다.
-                                </div>
-                            </div>
-                            <button className={`switch ${autoSim ? "on" : ""}`} onClick={() => setAutoSim((v) => !v)}>
-                                <span className="switch__knob" />
-                            </button>
-                        </div>
                     </div>
 
                     {/* 원래 Monitoring(관제) 화면 최상단에 있던 시스템 상태 카드(FastAPI/Radar/
                         Database/Security)를 설정 > 일반 탭 최하단으로 이동 — 관제 화면은 배치도/
                         알람 확인에 집중하고, 시스템 상태 점검은 설정에서 확인하도록 역할을 분리했다
-                        (2026-07-22 피드백). */}
+                        (작성자: 지기석, 260722 피드백 반영). */}
                     <div className="panel-section">
                         <h3>시스템 상태</h3>
                         <SystemStatus />
                     </div>
-                </>
-            )}
-
-            {tab === "hospital" && (
-                <>
-                    <div className="hospital-grid">
-                        <HospitalInfoCard hospital={hospital} setHospital={setHospital} />
-                        <LogoUploader hospital={hospital} setHospital={setHospital} />
-                    </div>
-
-                    <FloorManager hospital={hospital} setHospital={setHospital} />
-                    <BuildingManager hospital={hospital} setHospital={setHospital} />
-                    <SaveHospitalButton hospital={hospital} />
                 </>
             )}
 
@@ -278,11 +242,6 @@ function SettingsPage() {
                         on={notificationSettings.sound}
                         onToggle={() => updateNotificationSettings({ sound: !notificationSettings.sound })}
                     />
-                    <div className="patient-actions" style={{ marginTop: 6 }}>
-                        <button className="toolbar-btn" onClick={() => triggerRandomAlarm("fall")}>
-                            테스트 알림 보내기
-                        </button>
-                    </div>
                 </div>
             )}
 

@@ -1,3 +1,8 @@
+// (작성자: 지기석) 260713
+// 기능: utils/stats.js의 집계 함수(getFacilityStats/getMonitoringStats/
+//       topRiskPatients)가 빈 데이터/실제 상태값을 올바르게 집계하는지 검증하는 테스트.
+// 출력: 테스트 통과/실패 결과 — `npx vitest run`으로 실행.
+// 사용 라이브러리: vitest(describe/it/expect).
 import { describe, it, expect } from "vitest";
 import { getFacilityStats, getMonitoringStats, topRiskPatients } from "./stats";
 

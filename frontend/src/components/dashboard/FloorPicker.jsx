@@ -1,3 +1,7 @@
+// (작성자: 김하정) 260713 최초 작성, 260725 팝오버 방식으로 개선
+// 기능: 모니터링 화면에서 왼쪽/오른쪽에 나란히 보여줄 층을 각각 고르는 버튼.
+// 출력: "층 선택" 버튼 + 클릭 시 왼쪽/오른쪽 층 드롭다운 팝오버.
+// 사용: react의 useState/useRef/useEffect(팝오버 바깥 클릭 시 자동 닫힘).
 import { useEffect, useRef, useState } from "react";
 import { Columns2 } from "lucide-react";
 

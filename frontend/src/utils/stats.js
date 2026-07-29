@@ -1,3 +1,20 @@
+// (작성자: 지기석) 260713 최초 작성, 260726 통계 항목 대폭 확장(이벤트 유형별/요일별/
+// 이상탐지 위치별 집계 추가)
+// 기능: store에 쌓인 원본 데이터(병실 목록/이벤트 이력 eventLog)를 화면에 바로 보여줄
+//       수 있는 "집계된 통계"로 가공하는 함수 모음. 컴포넌트는 이 함수들을 호출해서
+//       나온 결과만 그대로 그린다 — 집계 로직 자체는 화면 코드에 섞여있지 않다.
+// 출력: 화면 출력은 없다 — 각 함수가 반환하는 배열/객체(예: getEventTypeBreakdown은
+//       [{label:"낙상 감지", count:3}, ...])를 pages/LogAnalysis.jsx, pages/RoomsManager.jsx,
+//       components/dashboard/MonitoringKpiPanel.jsx 등이 받아서 표/그래프/카드로 그린다.
+// 사용 함수/라이브러리:
+//   - 순수 자바스크립트 배열 메서드(map/filter/reduce/sort)와 Map/Set만 사용(외부
+//     통계 라이브러리 없음).
+//   - Date/toLocaleString/toLocaleDateString/toLocaleTimeString: 이벤트의 ISO 시각
+//     문자열(예: triggerAlarm이 만드는 new Date().toISOString())을 "2026. 7. 29.
+//     23시 27분" 같은 한국어 형식으로 변환(formatTime/formatDateTime), 또는 요일/시간대
+//     버킷으로 나누는 데 사용.
+//   - data/floorsData.js의 ROOM_TYPES/ALARM_TYPE_LABEL/ANOMALY_LABEL: 구역 유형·알람
+//     유형 이름표를 이 파일에서 다시 만들지 않고 그대로 재사용.
 import { ROOM_TYPES, ALARM_TYPE_LABEL, ANOMALY_LABEL } from "../data/floorsData";
 
 // 알람으로 뜰 수 있는 모든 표시 라벨(낙상 감지/호흡 이상/움직임 없음/센서 오류/이상탐지) —
@@ -54,7 +71,7 @@ export function topRiskPatients(floors, limit = 10) {
 
 // 담당자가 "고위험 병실"로 직접 지정한 병실만 모아, 그 안의 환자 누적 낙상×2+호흡이상
 // 합산 점수가 높은 순으로 정렬한다(topRiskPatients와 동일한 점수 기준을 병실 단위로
-// 합산 — 2026-07-26 피드백).
+// 합산 — 작성자: 지기석, 260726 피드백 반영).
 export function topHighRiskRooms(floors, limit = 10) {
     return flattenRooms(floors)
         .filter(({ room }) => room.type === "patient" && room.isHighRiskRoom)
@@ -77,7 +94,7 @@ export function getFacilityStats(floors) {
     // 수동으로 지정되는 값이라, worstStatus(room.zones)로 재계산하면 절대 잡히지 않는다
     // — room.status.room을 그대로 쓴다. triggerAlarm/resolveAlarm이 알람 발생/해제 때마다
     // room.status.room = worstStatus(zones)로 계속 동기화해주므로, 수동으로 "센서 없음"을
-    // 지정하지 않은 이상 두 값은 항상 같다 (2026-07-25 피드백).
+    // 지정하지 않은 이상 두 값은 항상 같다 (작성자: 지기석, 260725 피드백 반영).
     const counts = { normal: 0, inactive: 0, sensor: 0, warning: 0, danger: 0, unmonitored: 0 };
     let sensorTotal = 0;
     let totalBeds = 0;
@@ -122,7 +139,7 @@ export function getMonitoringStats(floors, eventLog, connectionStatus) {
         for (const room of floor.rooms) {
             // "센서 없음"으로 지정한 방은 실제로 센서가 없다는 뜻이므로, 관제 지표(관제 중
             // 환자 수/센서 연결률)에도 집계하지 않는다 — 안 그러면 실제보다
-            // 관제되는 환자 수가 부풀려 보인다 (2026-07-25 피드백, 심각 #3).
+            // 관제되는 환자 수가 부풀려 보인다 (작성자: 지기석, 260725 피드백 반영, 심각 #3).
             if (room.status.room === "unmonitored") continue;
 
             const zones = room.zones || [];
@@ -240,7 +257,7 @@ export function getRoomFrequencyByType(eventLog, type, limit = 8) {
 // 유형별(낙상/호흡이상/움직임없음/센서오류/이상탐지) 이벤트가 몇 건 발생했는지 집계한다 —
 // "야간에 특히 낙상이 몰린다" 같은 패턴을 하루 중 시각 기준으로 보여준다(일/주/월 추이는
 // "언제 날짜"인지만 보여줘서 겹치지 않음). 예전에는 낙상/호흡이상 두 유형만 세었는데,
-// 움직임없음/센서오류/이상탐지도 시간대별로 몇 건인지 보고 싶다는 2026-07-26 피드백에
+// 움직임없음/센서오류/이상탐지도 시간대별로 몇 건인지 보고 싶다는 작성자: 지기석, 260726 피드백 반영에
 // 따라 5가지 유형을 전부 counts에 담는다(발생한 적 없는 유형은 0으로 채워짐).
 const TIME_SLOTS = [
     { key: "dawn", label: "심야 (0-6시)", from: 0, to: 6 },
@@ -283,9 +300,9 @@ export function getZoneTypeStats(eventLog) {
 
 // 이벤트 유형별(낙상/호흡이상/움직임없음/센서오류/이상탐지) 발생 건수 — typeLabel
 // 기준으로 집계하므로, 공석 침대에서 발생해 "이상탐지"로 표시되는 이벤트도 낙상/호흡이상
-// 등과 뒤섞이지 않고 별도 항목으로 자연스럽게 잡힌다 (2026-07-26 피드백). 아직 한 번도
+// 등과 뒤섞이지 않고 별도 항목으로 자연스럽게 잡힌다 (작성자: 지기석, 260726 피드백 반영). 아직 한 번도
 // 발생하지 않은 유형(예: 센서 오류)도 0건으로 항상 함께 보여준다 — 그래야 "그 유형은
-// 아직 하나도 없다"는 것 자체가 하나의 정보로 눈에 들어온다(2026-07-26 피드백: 모든
+// 아직 하나도 없다"는 것 자체가 하나의 정보로 눈에 들어온다(작성자: 지기석, 260726 피드백 반영: 모든
 // 통계치를 다 볼 수 있어야 한다는 요청). 항상 같은 순서로 나열해 여러 번 봐도 같은
 // 위치에서 같은 유형을 찾을 수 있게 한다.
 export function getEventTypeBreakdown(eventLog) {
@@ -311,7 +328,7 @@ export function getDayOfWeekStats(eventLog) {
 }
 
 // 공석 침대에서 발생해 "이상탐지"로 표시된 이벤트만 모아 위치별로 집계한다 — 특정 구역에서
-// 반복된다면 센서 오작동이나 미승인 출입 가능성을 점검해야 한다는 신호다 (2026-07-26 피드백,
+// 반복된다면 센서 오작동이나 미승인 출입 가능성을 점검해야 한다는 신호다 (작성자: 지기석, 260726 피드백 반영,
 // "이상탐지" 원칙 도입과 함께 추가된 전용 분석 항목).
 export function getAnomalyLocations(eventLog, limit = 8) {
     const counts = new Map();

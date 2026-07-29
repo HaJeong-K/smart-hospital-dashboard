@@ -1,3 +1,8 @@
+// (작성자: 김하정) 260713 최초 작성, 260726 평균 호흡수 카드 제거
+// 기능: 모니터링 화면 맨 위에 항상 떠 있는 핵심 지표 3종 카드.
+// 출력: 현재 관제 중 환자 수, 센서 연결률(%), 오늘 위험 발생 건수.
+// 사용: utils/stats.js의 getMonitoringStats로 store 원본 데이터를 집계한 값을 그대로
+//       카드에 표시한다.
 import { Users, Radar, ShieldAlert } from "lucide-react";
 
 import { useDashboardStore } from "../../store/useDashboardStore";
@@ -24,7 +29,7 @@ function MonitoringKpiCard({ icon: Icon, tone, title, value, unit, desc }) {
 // "Monitoring" 탭(구 대시보드+모니터링 통합)의 핵심 KPI 3종.
 // 병원 전체의 실시간 상태를 한눈에 관제한다는 목적에 맞춰, 층별 배치도 위쪽에
 // 항상 고정으로 노출된다. (평균 호흡수 카드는 실제 활력징후 시계열이 없어 의미 없는
-// 시뮬레이션 수치였기 때문에 제거함 — 2026-07-26 피드백)
+// 시뮬레이션 수치였기 때문에 제거함 — 작성자: 김하정, 260726 피드백 반영)
 function MonitoringKpiPanel() {
     const floors = useDashboardStore((s) => s.hospital.floors);
     const eventLog = useDashboardStore((s) => s.eventLog);

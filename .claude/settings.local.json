@@ -8,7 +8,25 @@
       "Bash(node -e \"const icons = require\\('./frontend/node_modules/lucide-react'\\); const names=['PieChart','CalendarDays','Timer','AlertOctagon','ScanSearch','BarChart3']; names.forEach\\(n => console.log\\(n, typeof icons[n]\\)\\);\")",
       "Bash(node -e \"const icons = require\\('lucide-react'\\); const names=['PieChart','CalendarDays','Timer','AlertOctagon','ScanSearch','BarChart3']; names.forEach\\(n => console.log\\(n, typeof icons[n]\\)\\);\")",
       "Bash(node -e ' *)",
-      "Bash(node -e \"require\\('fs'\\).readFileSync\\('src/styles/layout.css','utf8'\\); console.log\\('file readable, length:', require\\('fs'\\).statSync\\('src/styles/layout.css'\\).size\\)\")"
+      "Bash(node -e \"require\\('fs'\\).readFileSync\\('src/styles/layout.css','utf8'\\); console.log\\('file readable, length:', require\\('fs'\\).statSync\\('src/styles/layout.css'\\).size\\)\")",
+      "Bash(taskkill //PID 4296 //F)",
+      "Bash(rm api/dashboardApi.js api/floorApi.js api/hospitalApi.js api/patientApi.js api/roomApi.js api/sensorApi.js services/axios.js services/websocket.js config/dashboard.config.js config/theme.config.js)",
+      "Bash(rmdir api *)",
+      "Bash(node \"/c/Users/infok/AppData/Local/Temp/claude/C--Users-infok-OneDrive-------smart-hospital-dashboard/808aa021-5289-4226-b43b-c847d4f42e51/scratchpad/attribute-comments.js\")",
+      "Bash(npm install *)",
+      "Bash(taskkill //PID 21980 //F)",
+      "Bash(npm -v)",
+      "Bash(SCRATCH=\"/c/Users/infok/AppData/Local/Temp/claude/C--Users-infok-OneDrive-------smart-hospital-dashboard/808aa021-5289-4226-b43b-c847d4f42e51/scratchpad\" *)",
+      "Bash(cp -r __TRACKED_VAR__/src /c/Users/infok/AppData/Local/Temp/claude/C--Users-infok-OneDrive-------smart-hospital-dashboard/808aa021-5289-4226-b43b-c847d4f42e51/scratchpad/archive_stage/frontend/src)",
+      "Bash(cp -r __TRACKED_VAR__/public /c/Users/infok/AppData/Local/Temp/claude/C--Users-infok-OneDrive-------smart-hospital-dashboard/808aa021-5289-4226-b43b-c847d4f42e51/scratchpad/archive_stage/frontend/public)",
+      "Bash(cp __TRACKED_VAR__/.gitignore /c/Users/infok/AppData/Local/Temp/claude/C--Users-infok-OneDrive-------smart-hospital-dashboard/808aa021-5289-4226-b43b-c847d4f42e51/scratchpad/archive_stage/frontend/.gitignore)",
+      "Bash(cp __TRACKED_VAR__/README.md /c/Users/infok/AppData/Local/Temp/claude/C--Users-infok-OneDrive-------smart-hospital-dashboard/808aa021-5289-4226-b43b-c847d4f42e51/scratchpad/archive_stage/frontend/README.md)",
+      "Bash(cp __TRACKED_VAR__/eslint.config.js /c/Users/infok/AppData/Local/Temp/claude/C--Users-infok-OneDrive-------smart-hospital-dashboard/808aa021-5289-4226-b43b-c847d4f42e51/scratchpad/archive_stage/frontend/eslint.config.js)",
+      "Bash(python3 -c \"import zipfile; z = zipfile.ZipFile\\('smart-hospital-dashboard_2026-07-30.zip'\\); names = z.namelist\\(\\); print\\(len\\(names\\), 'entries'\\); [print\\(n\\) for n in names[:20]]\")",
+      "Bash(cp '/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/frontend/src/components/editor/*.jsx' '/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/admin/src/components/editor/')",
+      "Bash(cp '/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/frontend/src/components/hospital/*.jsx' '/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/admin/src/components/hospital/')",
+      "Bash(cp '/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/frontend/src/assets' -r '/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/admin/src/../assets')",
+      "Bash(taskkill //PID 5788 //F)"
     ]
   }
 }

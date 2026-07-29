@@ -1,3 +1,7 @@
+// (작성자: 김하정) 260722
+// 기능: 엘리베이터 구조물을 평면도 위에 그리는 아이콘(사각 테두리 + 위/아래 삼각형).
+// 출력: 순수 SVG 도형(rect + polygon 2개) — 이미지 파일 없이 직접 계산해서 그린다.
+// 사용: utils/structureGeometry.js의 CANVAS_W/CANVAS_H.
 import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
 
 // room.type === "elevator"인 방 위에 겹쳐 그리는 엘리베이터 기호 — 실제 엘리베이터

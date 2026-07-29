@@ -1,3 +1,7 @@
+// (작성자: 김하정) 260722
+// 기능: 에스컬레이터 구조물을 평면도 위에 그리는 아이콘 컴포넌트.
+// 출력: 구조물의 바운딩 박스 중앙에 정사각형으로 맞춘 에스컬레이터 이미지.
+// 사용: assets/icons/escalator.png(제공받은 이미지 원본 사용), utils/structureGeometry.js.
 import escalatorIconSrc from "../../assets/icons/escalator.png";
 import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
 

@@ -1,3 +1,8 @@
+// (작성자: 김하정) 260722
+// 기능: 모니터링 화면에서 저장된 벽(wall) 데이터를 SVG 선으로 그리는 읽기 전용
+//       레이어(편집은 components/editor/WallLayer.jsx가 담당).
+// 출력: 벽 폴리라인 목록.
+// 사용: utils/structureGeometry.js의 pointsToString(정규화 좌표 → SVG points 문자열).
 import { CANVAS_W, pointsToString } from "../../utils/structureGeometry";
 
 // 관제 화면(Monitoring)에서 벽을 그대로 보여주는 읽기 전용 레이어 — 편집 기능은

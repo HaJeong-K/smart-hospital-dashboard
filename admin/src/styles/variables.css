@@ -1,0 +1,210 @@
+/* ==========================================================
+   SMART HOSPITAL DESIGN SYSTEM
+   Theme Variables
+========================================================== */
+
+/* ===========================
+   LIGHT MODE
+=========================== */
+
+:root {
+
+    /* Background */
+
+    --background: #f4f6f9;
+
+    --surface: #ffffff;
+
+    --surface2: #eef2f7;
+
+    --panel: #ffffff;
+
+    --panel-hover: #f8fafc;
+
+    --panel-selected: #eaf1ff;
+
+    /* Border */
+
+    --border: #d0d5dd;
+
+    --room-border: #94a3b8;
+
+    --align-guide: #94a3b8;
+
+    /* Text */
+
+    --text: #1d2939;
+
+    --text-secondary: #667085;
+
+    /* Brand — 신뢰감 있는 의료용 블루 톤 (2026-07-17 디자인 개선 반영) */
+
+    --primary: #2563eb;
+
+    --primary-hover: #1d4ed8;
+
+    --primary-soft: #eaf1ff;
+
+    --primary-rgb: 37, 99, 235;
+
+    --danger: #ef4444;
+
+    --warning: #f59e0b;
+
+    --success: #22c55e;
+
+    /* Room Status — 🟢정상 🔵움직임없음 🟠호흡이상 🔴낙상 ⚫센서오류 (변경 금지: 고객 색상 규칙) */
+
+    --room-normal: #22c55e;
+
+    --room-inactive: #3b82f6;
+
+    --room-warning: #f59e0b;
+
+    --room-danger: #ef4444;
+
+    --room-sensor: #1e2430;
+
+    /* 상태 필터 선택 시, 선택되지 않은 상태의 방을 흐리게 표시하는 색 */
+    --room-dimmed: #cbd5e1;
+
+    /* 병실이 아닌 구역(창고 등)이 평상시(normal) 상태일 때 쓰는 회색 — 5색 알람 규칙과는
+       별개로, "이 구역은 병실이 아니다"를 평면도에서 한눈에 구분하기 위한 색이다
+       (2026-07-25 피드백. 기존 5색 알람 규칙은 그대로 유지). */
+    --room-neutral: #94a3b8;
+
+    /* Hospital Map */
+
+    --map-background: #f8fafc;
+
+    --corridor: #e2e8f0;
+
+    --nurse-room: #bfdbfe;
+
+    --elevator: #fde68a;
+
+    --stairs: #d1d5db;
+
+    /* 벽/문(구조 요소) 색 — FloorWalls.jsx는 이미 var(--wall-color, #6b7280) 폴백을 쓰고
+       있었지만 변수 자체가 정의돼 있지 않아서 항상 폴백값만 쓰이고 있었다. 다크 모드에서도
+       제대로 밝은 회색으로 보이도록 실제 값을 채운다 (2026-07-25 피드백). */
+    --wall-color: #6b7280;
+
+    /* Elevation — 은은한 다중 레이어 그림자로 카드에 고급스러운 입체감 부여 */
+
+    --shadow-sm:
+        0 1px 2px rgba(15, 23, 42, 0.05),
+        0 1px 3px rgba(15, 23, 42, 0.06);
+
+    --shadow:
+        0 2px 4px rgba(15, 23, 42, 0.04),
+        0 12px 28px rgba(15, 23, 42, 0.08);
+
+    --shadow-lg:
+        0 8px 16px rgba(15, 23, 42, 0.06),
+        0 24px 48px rgba(15, 23, 42, 0.12);
+
+    --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.18);
+
+}
+
+
+
+/* ===========================
+   DARK MODE
+=========================== */
+
+[data-theme="dark"] {
+
+    /* Background */
+
+    --background: #0f172a;
+
+    --surface: #172030;
+
+    --surface2: #1f2937;
+
+    --panel: #172030;
+
+    --panel-hover: #273449;
+
+    --panel-selected: #17223b;
+
+    /* Border */
+
+    --border: #334155;
+
+    --room-border: #cbd5e1;
+
+    --align-guide: #ffffff;
+
+    /* Text */
+
+    --text: #f8fafc;
+
+    --text-secondary: #94a3b8;
+
+    /* Brand — 신뢰감 있는 의료용 블루 톤 (2026-07-17 디자인 개선 반영) */
+
+    --primary: #3b82f6;
+
+    --primary-hover: #60a5fa;
+
+    --primary-soft: #17223b;
+
+    --primary-rgb: 59, 130, 246;
+
+    --danger: #ef4444;
+
+    --warning: #f59e0b;
+
+    --success: #22c55e;
+
+    /* Room Status — 🟢정상 🔵움직임없음 🟠호흡이상 🔴낙상 ⚫센서오류 (변경 금지: 고객 색상 규칙) */
+
+    --room-normal: #22c55e;
+
+    --room-inactive: #60a5fa;
+
+    --room-warning: #f59e0b;
+
+    --room-danger: #ef4444;
+
+    --room-sensor: #0b0d12;
+
+    /* 상태 필터 선택 시, 선택되지 않은 상태의 방을 흐리게 표시하는 색 */
+    --room-dimmed: #333d4d;
+
+    /* 병실이 아닌 구역(창고 등)이 평상시(normal) 상태일 때 쓰는 회색 (2026-07-25 피드백) */
+    --room-neutral: #64748b;
+
+    /* Hospital Map */
+
+    --map-background: #101827;
+
+    --corridor: #243244;
+
+    --nurse-room: #1d4ed8;
+
+    --elevator: #ca8a04;
+
+    --stairs: #475569;
+
+    /* 라이트 모드의 진한 회색(#6b7280)은 어두운 배경에서 잘 안 보여서 더 밝은 톤 사용
+       (2026-07-25 피드백). */
+    --wall-color: #94a3b8;
+
+    /* Elevation */
+
+    --shadow-sm:
+        0 1px 2px rgba(0,0,0,0.25);
+
+    --shadow:
+        0 10px 28px rgba(0,0,0,0.35);
+
+    --shadow-lg:
+        0 20px 48px rgba(0,0,0,0.45);
+
+    --focus-ring: 0 0 0 3px rgba(59, 130, 246, 0.28);
+
+}

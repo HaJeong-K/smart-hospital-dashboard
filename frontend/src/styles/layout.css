@@ -294,6 +294,23 @@
 
 }
 
+/* 업무 메뉴 4개가 담긴 첫 번째 .sidebar-menu는 flex:1로 남는 세로 공간을 전부
+   차지해야 하지만, "관리자" 링크 하나만 담긴 두 번째 .sidebar-menu(.sidebar-menu--admin)
+   까지 같은 flex:1을 그대로 물려받으면 둘이 남는 공간을 반씩 나눠 가져 관리자 영역이
+   부자연스럽게 커 보였다 — 구분선과 함께 맨 아래 한 줄만큼만 차지하도록 고정한다
+   (2026-07-30 정리 — 예전부터 있던 누락이었음). */
+.sidebar-menu--admin{
+    flex:none;
+    border-top:1px solid var(--border);
+    padding-top:14px;
+}
+
+.sidebar-item__external-icon{
+    margin-left:auto;
+    color:var(--text-secondary);
+    flex-shrink:0;
+}
+
 .sidebar-item:hover{
 
     background:var(--surface2);
@@ -327,6 +344,16 @@
     flex:1;
 
     overflow:auto;
+
+    /* 세로 스크롤바는 내용 높이에 따라 나타났다 사라진다 — 그때마다 실제 콘텐츠 폭이
+       스크롤바 두께(보통 15~17px)만큼 늘었다 줄었다 해서, 이력 조회 표처럼 %(퍼센트)
+       기준으로 열 너비를 나눈 요소는 행 개수(스크롤 발생 여부)에 따라 미세하게 옆으로
+       밀려 보였다 — 필터를 오탐처럼 행이 적은 상태로 바꾸면 스크롤바가 사라지면서 표
+       전체가 조금 넓어져 "이 필터만 폭이 다르다"로 보이는 원인이었다 (2026-07-29 피드백,
+       "제일 중요" 표시). 스크롤바가 있든 없든 그 공간을 항상 미리 확보해 두면
+       콘텐츠 폭이 절대 변하지 않는다.
+       */
+    scrollbar-gutter: stable;
 
     background:var(--background);
 
@@ -451,28 +478,9 @@
     font-size:12.5px;
 }
 
-.content--fixed .patient-header{
-    padding:12px 14px;
-    gap:10px;
-}
-
-.content--fixed .patient-avatar{
-    width:38px;
-    height:38px;
-}
-
-/* Patient Information/Event Timeline 영역 글자가 다른 화면보다 유독 작아 읽기 불편하다는
-   피드백(2026-07-26)에 따라, 압축 모드 전용 크기를 한 단계 더 올렸다 — 안쪽 목록은 이미
-   자체 스크롤(.patient-panel-body/.event-list)이 있어 글자가 커져도 화면이 넘치지 않는다. */
-.content--fixed .patient-header h2{
-    font-size:17px;
-    margin-bottom:2px;
-}
-
-.content--fixed .patient-header span{
-    font-size:13.5px;
-}
-
+/* Event Timeline 영역 글자가 다른 화면보다 유독 작아 읽기 불편하다는 피드백(2026-07-26)에
+   따라, 압축 모드 전용 크기를 한 단계 더 올렸다 — 안쪽 목록은 이미 자체 스크롤(.event-list)이
+   있어 글자가 커져도 화면이 넘치지 않는다. */
 .content--fixed .patient-card{
     padding:10px 12px;
     gap:8px;
@@ -489,19 +497,6 @@
 
 .content--fixed .patient-row strong{
     font-size:15px;
-}
-
-.content--fixed .patient-empty-icon{
-    width:34px;
-    height:34px;
-}
-
-.content--fixed .patient-empty h2{
-    font-size:16px;
-}
-
-.content--fixed .patient-empty p{
-    font-size:14px;
 }
 
 .content--fixed .alarm-header{
@@ -1186,10 +1181,12 @@
 
     overflow:hidden;
 
-    /* .floor-plans-card 안에서 선택한 병실 정보 영역(.floor-plans-card__detail)과
-       4:2(=2:1) 비율로 세로 공간을 나눠 갖는다 — 평면도를 조금 더 키워달라는 피드백에
-       따라 기존 3:2에서 소폭 확대했다 (2026-07-25 피드백). */
-    flex:4;
+    /* .floor-plans-card 안에서 이벤트 타임라인 영역(.floor-plans-card__detail)과
+       3:2 비율로 세로 공간을 나눠 갖는다 — 환자 정보 탭이 완전히 사라지면서
+       (2026-07-26 피드백, "누구에게 일어난 일인지 감지하지 않기") 이벤트 타임라인이
+       전체 폭을 혼자 쓰게 됐으므로, 평면도와 타임라인 둘 다 잘 보이도록 기존
+       4:2에서 3:2로 타임라인 쪽 비중을 늘렸다. */
+    flex:3;
 
     min-width:0;
 
@@ -1199,12 +1196,12 @@
 
 /* 선택한 층 하나만 보여주면 배치도 옆에 공간이 많이 남는다는 피드백에 따라, 층이
    2개 이상이면 선택한 층 + 인접 층을 나란히 두 개 보여준다(Dashboard.jsx의 secondaryFloor).
-   이 줄(row)이 .floor-plans-card 안에서 기존 .floor-canvas가 갖던 4:2 비율을 그대로 대신
+   이 줄(row)이 .floor-plans-card 안에서 기존 .floor-canvas가 갖던 3:2 비율을 그대로 대신
    가져가고, 내부의 두 .floor-canvas는 폭을 절반씩 나눠 갖는다. */
 .floor-canvas-row{
     display:flex;
     flex-direction:row;
-    flex:4;
+    flex:3;
     min-width:0;
     min-height:180px;
 }
@@ -1235,11 +1232,11 @@
     border-bottom:1px solid var(--border);
 }
 
-/* 평면도 카드 안, 선택한 병실 정보 + 이벤트 이력이 반반으로 나란히 표시되는 아래쪽
-   구역 — 예전에 각자 별도 카드였던 Patient Information/Event Timeline 패널을 그대로
-   재사용하되, 이 카드에 이미 있는 테두리/배경과 겹치지 않도록 자체 테두리/그림자만
-   지운다. 우측 Alarm 패널이 세로 공간을 전부 쓸 수 있도록 여기서 흡수했다
-   (2026-07-25 피드백). 평면도(.floor-canvas)와 4:2 비율로 세로 공간을 나눠 갖는다. */
+/* 평면도 카드 안, 이벤트 이력이 전체 폭으로 표시되는 아래쪽 구역 — 예전에는 이 자리를
+   Patient Information 패널과 반반 나눠 썼지만, 환자 정보 탭이 완전히 삭제되면서
+   (2026-07-26 피드백) 이벤트 타임라인이 이 영역 전체를 차지한다. 이 카드에 이미 있는
+   테두리/배경과 겹치지 않도록 자체 테두리/그림자만 지운다. 평면도(.floor-canvas)와
+   3:2 비율로 세로 공간을 나눠 갖는다. */
 .floor-plans-card__detail{
     display:flex;
     flex:2;
@@ -1247,7 +1244,6 @@
     border-top:1px solid var(--border);
 }
 
-.floor-plans-card__detail .patient-panel,
 .floor-plans-card__detail .event-panel{
     flex:1;
     min-width:0;
@@ -1255,10 +1251,6 @@
     border-radius:0;
     box-shadow:none;
     background:transparent;
-}
-
-.floor-plans-card__detail .event-panel{
-    border-left:1px solid var(--border);
 }
 
 .floor-header{
@@ -1387,8 +1379,6 @@
 ========================================================== */
 
 .room{
-
-    cursor:pointer;
 
     transition:.25s;
 
@@ -1608,188 +1598,11 @@
 }
 
 /* ==========================================================
-   PATIENT PANEL
+   PATIENT CARD / ROW (RoomsManager, LogAnalysis, SettingsPage 등에서 공용으로 쓰는
+   행정 화면용 카드/행 스타일 — Monitoring의 환자 정보 패널(PatientPanel)은
+   2026-07-26 피드백에 따라 완전히 삭제되었으나, 이 클래스들은 여전히 다른
+   화면에서 쓰이므로 유지한다.)
 ========================================================== */
-
-.patient-panel{
-
-    background:var(--surface);
-
-    border:1px solid var(--border);
-
-    border-radius:22px;
-
-    overflow:hidden;
-
-    box-shadow:var(--shadow);
-
-    /* 그리드 첫 번째 행(360px)에 정확히 맞춰 채우도록 height:100%로 바꾼다.
-       이전에는 이 값과 아래 .patient-panel.empty의 height:260px이 서로 달라서
-       병실을 선택하지 않았을 때 패널이 어긋나 보이는 원인이 되었다 (T46). */
-    height:100%;
-
-    display:flex;
-
-    flex-direction:column;
-
-}
-
-/* 다인실(최대 8인실)도 병상 카드가 모두 스크롤로 보이도록 하는 스크롤 영역.
-   헤더(.patient-header)는 고정, 그 아래 전부는 이 영역 안에서 스크롤된다. */
-.patient-panel-body{
-
-    flex:1;
-
-    min-height:0;
-
-    overflow-y:auto;
-
-    display:flex;
-
-    flex-direction:column;
-
-}
-
-.patient-panel-body::-webkit-scrollbar{
-    width:8px;
-}
-
-.patient-panel-body::-webkit-scrollbar-thumb{
-    background:var(--border);
-    border-radius:8px;
-}
-
-.patient-panel-body::-webkit-scrollbar-thumb:hover{
-    background:var(--text-secondary);
-}
-
-.patient-panel.empty{
-
-    height:100%;
-
-    display:flex;
-
-    justify-content:center;
-
-    align-items:center;
-
-    color:var(--text-secondary);
-
-}
-
-/* 병실을 선택하지 않았을 때의 안내 화면 — 예전에는 이 클래스들에 스타일이 전혀 없어서
-   아이콘/제목/문구가 정렬 없이 그대로 쌓여 보였다. 하나의 중앙 정렬 카드로 재구성 (T52). */
-.patient-empty{
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    gap:10px;
-    padding:32px 24px;
-    text-align:center;
-}
-
-.patient-empty-icon{
-    width:56px;
-    height:56px;
-    border-radius:50%;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    background:var(--primary-soft);
-    color:var(--primary);
-    margin-bottom:4px;
-}
-
-.patient-empty h2{
-    margin:0;
-    font-size:17px;
-    color:var(--text);
-}
-
-.patient-empty p{
-    margin:0;
-    font-size:14.5px;
-    line-height:1.6;
-    color:var(--text-secondary);
-}
-
-.patient-header{
-
-    display:flex;
-
-    align-items:center;
-
-    gap:18px;
-
-    padding:24px;
-
-    border-bottom:1px solid var(--border);
-
-}
-
-/* Monitoring 환자 정보 패널 우측 상단의 "상세 보기" 확대 버튼 — 클릭 시 대시보드를
-   벗어나지 않고 PatientDetailModal을 같은 화면 위에 띄운다 */
-.patient-panel-expand-btn{
-    margin-left:auto;
-    align-self:flex-start;
-    width:32px;
-    height:32px;
-    flex-shrink:0;
-    border:none;
-    border-radius:9px;
-    background:var(--primary);
-    color:#fff;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    cursor:pointer;
-    transition:.2s;
-}
-
-.patient-panel-expand-btn:hover{
-    background:var(--primary-hover, var(--primary));
-    transform:translateY(-1px);
-}
-
-.patient-avatar{
-
-    width:64px;
-
-    height:64px;
-
-    border-radius:50%;
-
-    display:flex;
-
-    justify-content:center;
-
-    align-items:center;
-
-    background:var(--primary);
-
-    color:#fff;
-
-    flex-shrink:0;
-
-}
-
-.patient-header h2{
-
-    font-size:21px;
-
-    color:var(--text);
-
-    margin-bottom:4px;
-
-}
-
-.patient-header span{
-
-    color:var(--text-secondary);
-
-    font-size:14px;
-
-}
 
 .patient-card{
 
@@ -1801,58 +1614,6 @@
 
     padding:20px;
 
-}
-
-/* 다인실에서 병상 카드가 여러 개 쌓일 때 서로 구분되도록 구분선 추가 */
-.patient-panel-body .patient-card + .patient-card{
-
-    border-top:1px solid var(--border);
-
-}
-
-/* 병상 한 줄 요약(> 아이콘 + 침대 + 환자명) — 침대 번호와 환자명이 서로 다른 줄에
-   떨어져 있어 분리돼 보인다는 피드백에 따라 한 줄로 합치고, 클릭하면 아래에 상세
-   (활력징후/누적 횟수/특이사항)가 펼쳐지도록 한다 (2026-07-25 피드백). */
-.patient-bed-summary{
-    display:flex;
-    align-items:center;
-    gap:8px;
-    width:100%;
-    padding:0;
-    border:none;
-    background:transparent;
-    color:var(--text);
-    font:inherit;
-    text-align:left;
-    cursor:pointer;
-}
-
-.patient-bed-summary svg{
-    color:var(--text-secondary);
-    flex-shrink:0;
-}
-
-.patient-bed-summary span{
-    color:var(--text-secondary);
-    font-size:15px;
-}
-
-.patient-bed-summary .bed-vacant{
-    font-style:italic;
-}
-
-/* 병상 상태 색 — 요약 줄 맨 앞에 원으로 표시 (2026-07-25 피드백). */
-.patient-bed-status-dot{
-    width:11px;
-    height:11px;
-    border-radius:50%;
-    flex-shrink:0;
-}
-
-.patient-bed-detail{
-    display:flex;
-    flex-direction:column;
-    gap:12px;
 }
 
 .patient-row .legend{
@@ -2680,16 +2441,8 @@ button,
         border-top:1px solid var(--border);
     }
 
-    /* 병실 정보 + 이벤트 이력도 좁은 화면에서는 나란히 두면 둘 다 너무 좁아지므로
-       세로로 쌓는다. */
     .floor-plans-card__detail{
-        flex-direction:column;
         flex:none;
-    }
-
-    .floor-plans-card__detail .event-panel{
-        border-left:none;
-        border-top:1px solid var(--border);
     }
 
 }
@@ -3767,57 +3520,6 @@ button,
     color:var(--danger);
 }
 
-/* ---- PatientPanel 보강 ---- */
-.patient-card.alarm-active{
-    border:1px solid var(--danger);
-    background:rgba(239,68,68,.08);
-}
-
-/* 발생 중인 알람 카드 헤더/목록 — 옅은 회색 텍스트가 옅은 배경 위에 얹혀 대비가
-   낮았던 문제를 고쳐, 구역명은 진한 텍스트로 구역·유형을 뚜렷이 구분한다
-   (2026-07-26 피드백). */
-.alarm-active__header{
-    display:flex;
-    align-items:center;
-    gap:8px;
-    color:var(--danger);
-}
-
-.alarm-active__header strong{
-    font-size:15px;
-    font-weight:800;
-}
-
-.alarm-active__list{
-    display:flex;
-    flex-direction:column;
-    gap:6px;
-}
-
-.alarm-active__row{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:10px;
-    padding:9px 12px;
-    background:var(--surface);
-    border:1px solid var(--danger);
-    border-radius:10px;
-}
-
-.alarm-active__zone{
-    color:var(--text);
-    font-weight:700;
-    font-size:15px;
-}
-
-.alarm-active__type{
-    color:var(--danger);
-    font-weight:700;
-    font-size:14px;
-    flex-shrink:0;
-}
-
 .patient-actions{
     display:flex;
     gap:8px;
@@ -3838,6 +3540,11 @@ button,
     border-radius:8px;
     padding:8px 10px;
     font-size:14px;
+    /* 브라우저 기본 스타일시트는 <input>에 <textarea>와 다른 폼 컨트롤 전용 폰트를
+       적용한다 — 아래 .patient-note-input(textarea)에는 이미 font-family:inherit가
+       있어 앱 폰트를 그대로 쓰지만, 이 input에는 빠져 있어 "나이" 칸만 글자체가 달라
+       보였다 (2026-07-30 피드백). */
+    font-family:inherit;
     outline:none;
     transition:border-color .15s, box-shadow .15s;
 }
@@ -4168,6 +3875,18 @@ button,
 
 .data-table tr:hover td{
     background:var(--panel-hover);
+}
+
+/* 이력 조회 표 — colgroup으로 지정한 열 폭을 필터/내용과 무관하게 그대로 고정한다
+   (2026-07-29 피드백: 전체/발생/확인 완료/오탐 필터를 바꿀 때 표가 들썩이던 문제). */
+.history-table{
+    table-layout:fixed;
+}
+
+.history-table td{
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
 }
 
 .badge-tag{
@@ -5017,105 +4736,7 @@ button,
     color:var(--text-secondary);
 }
 
-.patient-detail-overlay{
-    position:fixed;
-    inset:0;
-    background:rgba(15,23,42,.55);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    z-index:80;
-}
-
-.patient-detail-modal{
-    width:min(680px,92vw);
-    max-height:86vh;
-    overflow-y:auto;
-    background:var(--surface);
-    border:1px solid var(--border);
-    border-radius:18px;
-    padding:22px;
-}
-
-.patient-detail-modal__header{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    margin-bottom:16px;
-}
-
-.patient-detail-modal__header h2{
-    margin:0;
-}
-
-.patient-detail-modal__close{
-    border:none;
-    background:var(--surface2);
-    border-radius:50%;
-    width:32px;
-    height:32px;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    cursor:pointer;
-    color:var(--text);
-}
-
-.patient-detail-card{
-    border:1px solid var(--border);
-    border-radius:14px;
-    padding:14px 16px;
-    margin-bottom:12px;
-    background:var(--surface2);
-}
-
-.patient-detail-card.vacant{
-    opacity:.6;
-}
-
-.patient-detail-card__top{
-    display:flex;
-    align-items:center;
-    gap:10px;
-    margin-bottom:8px;
-}
-
-.patient-detail-card__top strong{
-    font-size:16px;
-}
-
-.patient-detail-card__meta{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:6px 16px;
-    font-size:15px;
-    color:var(--text-secondary);
-}
-
-.patient-detail-card__meta div strong{
-    color:var(--text);
-    font-weight:700;
-}
-
-.patient-detail-counts{
-    display:flex;
-    gap:10px;
-    margin-left:auto;
-}
-
-.count-pill{
-    display:flex;
-    align-items:center;
-    gap:4px;
-    padding:3px 9px;
-    border-radius:999px;
-    font-size:14.5px;
-    font-weight:700;
-    background:var(--surface);
-    border:1px solid var(--border);
-}
-
-/* ---- 환자 이동 / 최근 이벤트 (PatientDetailModal) ---- */
+/* ---- 환자 이동 / 최근 이벤트 (호실별 관리 화면에서 사용) ---- */
 .patient-move-row{
     display:flex;
     align-items:center;

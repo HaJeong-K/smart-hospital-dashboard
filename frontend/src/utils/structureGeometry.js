@@ -1,7 +1,16 @@
-// 벽(wall)/문(door) — 방(room)과 달리 센서·환자와 무관한 순수 "건물 구조" 요소.
-// 방 폴리곤과 동일하게 좌표는 0~1 정규화 값으로 저장하고, 렌더링 시점(에디터/모니터링)에
-// 캔버스 크기(1000x700)로 환산한다. 이 파일은 그 환산·문 기호(door glyph) 계산을
-// 에디터(WallLayer/DoorLayer)와 모니터링 표시(FloorWalls/FloorDoors)가 공통으로 쓰도록 모아둔다.
+// (작성자: 지기석) 260722
+// 기능: 벽(wall)/문(door) — 방(room)과 달리 센서·환자와 무관한 순수 "건물 구조" 요소를
+//       화면에 그리기 위한 좌표 계산만 모아둔 순수 함수 파일(화면을 직접 그리지 않음).
+//       방 폴리곤과 동일하게 좌표는 0~1 정규화 값으로 저장하고, 렌더링 시점(에디터/모니터링)에
+//       캔버스 크기(1000x700)로 환산한다.
+// 출력: 화면 출력 없음 — 좌표 배열/SVG path 문자열을 계산해서 반환하면, 그걸 실제
+//       <svg><polyline>/<path>로 그리는 건 호출하는 컴포넌트가 한다.
+// 사용처: 에디터(components/editor/WallLayer.jsx, DoorLayer.jsx)와 실시간 모니터링
+//       화면(components/floor/FloorWalls.jsx, FloorDoors.jsx)이 이 파일의 함수를
+//       공통으로 불러다 쓴다 — 벽/문의 좌표 계산 로직이 두 곳에 중복되지 않도록 통일.
+// 사용 함수: toCanvasPoints/pointsToString(0~1 정규화 좌표 → 실제 픽셀 좌표 변환),
+//       getDoorGeometry(문 하나의 경첩·문짝·열림궤적을 건축 도면 스타일 SVG path로 계산 —
+//       삼각함수(Math.cos/Math.sin)로 경첩을 중심으로 문짝이 90도 열린 위치를 구한다).
 
 export const CANVAS_W = 1000;
 export const CANVAS_H = 700;

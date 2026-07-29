@@ -1,12 +1,17 @@
+// (작성자: 김하정) 260725 최초 작성, 260726 환자 실명 입력란 제거
+// 기능: 병상 하나를 펼쳤을 때 나오는 환자 배정/정보 수정/퇴실 폼.
+// 출력: 나이 입력칸, 과거 병력·특이사항 입력칸, 저장/퇴실/취소 버튼.
+// 사용: store/useDashboardStore.js의 updateBedPatient(환자 정보 저장, patch가
+//       null이면 퇴실 처리)를 호출한다. pages/RoomsManager.jsx에서 사용.
 import { useState } from "react";
 
 import { useDashboardStore } from "../../store/useDashboardStore";
 
 // 환자 배정/정보 수정 폼 — 공석이면 새 환자 배정, 이미 배정돼 있으면 나이/병력/
 // 현재 증상 수정 및 퇴실 처리. 관제(모니터링)가 아니라 호실별 관리에서 쓴다 —
-// 환자 배정/수정은 실시간 대응이 아니라 행정 작업이라 성격이 다르다 (2026-07-25 피드백).
+// 환자 배정/수정은 실시간 대응이 아니라 행정 작업이라 성격이 다르다 (작성자: 김하정, 260725 피드백 반영).
 // 환자 실명은 다루지 않는다 — 침대는 위치기반 코드(bedCode)로만 식별한다
-// (2026-07-26 피드백).
+// (작성자: 김하정, 260726 피드백 반영).
 function BedEditForm({ floorId, roomId, bed, onDone }) {
     const updateBedPatient = useDashboardStore((s) => s.updateBedPatient);
     const [age, setAge] = useState(bed.patient?.age || "");

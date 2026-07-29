@@ -1,3 +1,8 @@
+// (작성자: 김하정 · 지기석 공동) 260713
+// 기능: data/floorsData.js의 rebuildRoomStructure(방 유형 변경 시 구조 재계산)가
+//       공용공간을 병실로 바꿀 때 옛 구역 데이터를 남기지 않는지 검증하는 테스트.
+// 출력: 테스트 통과/실패 결과 — `npx vitest run`으로 실행.
+// 사용 라이브러리: vitest(describe/it/expect).
 import { describe, it, expect } from "vitest";
 import { rebuildRoomStructure } from "./floorsData";
 

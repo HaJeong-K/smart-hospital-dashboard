@@ -1,3 +1,9 @@
+// (작성자: 김하정) 260713 최초 작성, 260726 pointer-events:none 추가(호버 깜빡임 버그 수정)
+// 기능: 방 위에 마우스를 올렸을 때 뜨는 상세 팝업(호실 정보 + 상태 요약).
+// 출력: 호실 이름·유형, 입실 현황, 상태가 이상한 구역 목록(전부 정상이면 대표 상태만).
+// 사용: data/floorsData.js의 ROOM_TYPES/STATUS_META. pointerEvents:"none"을 줘서
+//       툴팁 자신이 마우스 이벤트를 가로채 호버가 깜빡이는 문제를 방지한다(자세한
+//       이유는 클래스명 .room-tooltip의 CSS 주석 참고).
 import { ROOM_TYPES, STATUS_META } from "../../data/floorsData";
 
 const DEFAULT_VIEW = { x: 0, y: 0, w: 1000, h: 700 };
@@ -17,7 +23,7 @@ function RoomTooltip({ room, x, y, viewBox = DEFAULT_VIEW }) {
     // "대표 상태"가 센서 없음이면, 알람 이벤트로만 바뀌는 개별 존 status(이 지정과 무관하게
     // 옛 상태로 남아있을 수 있음)는 무시하고 항상 "센서 없음" 한 줄만 보여준다 — 아래
     // else 분기가 room.status.room을 그대로 쓰므로 zoneLines를 비우기만 하면 된다
-    // (2026-07-25 피드백).
+    // (작성자: 김하정, 260725 피드백 반영).
     const roomUnmonitored = room.status.room === "unmonitored";
     const zoneLines = roomUnmonitored ? [] : (room.zones?.filter((z) => z.status !== "normal") || []);
     const lineCount = Math.max(zoneLines.length, 1);

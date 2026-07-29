@@ -1,3 +1,8 @@
+// (작성자: 김하정) 260722
+// 기능: 계단 구조물을 평면도 위에 그리는 아이콘 컴포넌트.
+// 출력: 구조물의 바운딩 박스 중앙에 정사각형으로 맞춘 계단 이미지.
+// 사용: assets/icons/stairs.png(직접 그린 SVG 대신 제공받은 이미지 원본 사용),
+//       utils/structureGeometry.js의 CANVAS_W/CANVAS_H.
 import stairsIconSrc from "../../assets/icons/stairs.png";
 import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
 

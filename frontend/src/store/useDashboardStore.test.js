@@ -1,3 +1,8 @@
+// (작성자: 김하정) 260713 최초 작성, 지속 확장
+// 기능: store/useDashboardStore.js의 알람 발생/해제(triggerRandomAlarm 등) 동작이
+//       올바른지 검증하는 자동화 테스트 — "센서 없음" 방 제외 규칙 등도 함께 검증한다.
+// 출력: 테스트 통과/실패 결과 — `npx vitest run`으로 실행.
+// 사용 라이브러리: vitest(describe/it/expect/beforeEach).
 import { describe, it, expect, beforeEach } from "vitest";
 import { useDashboardStore } from "./useDashboardStore";
 
@@ -137,25 +142,9 @@ describe("resolveAlarm", () => {
     });
 });
 
-describe("addZoneToRoom / removeZoneFromRoom", () => {
-    it("존을 하나 추가하면 해당 방의 zones/sensors에 반영된다", () => {
-        const before = useDashboardStore
-            .getState()
-            .hospital.floors.find((f) => f.id === "3F")
-            .rooms.find((r) => r.id === "301").zones.length;
-
-        useDashboardStore.getState().addZoneToRoom("3F", "301", "shower");
-
-        const room = useDashboardStore
-            .getState()
-            .hospital.floors.find((f) => f.id === "3F")
-            .rooms.find((r) => r.id === "301");
-
-        expect(room.zones.length).toBe(before + 1);
-        expect(room.zones.some((z) => z.kind === "shower")).toBe(true);
-        expect(room.sensors.length).toBe(room.zones.length);
-    });
-
+// addZoneToRoom은 관리자 앱이 완전히 분리되며 admin/src/store/useAdminStore.js로
+// 옮겨갔다(260730) — 이 스토어에는 더 이상 없으므로 관련 테스트도 함께 옮겨졌다.
+describe("removeZoneFromRoom", () => {
     it("bed가 아닌 존(화장실)을 제거하면 zones에서 사라진다", () => {
         useDashboardStore.getState().removeZoneFromRoom("3F", "301", "301__toilet");
 

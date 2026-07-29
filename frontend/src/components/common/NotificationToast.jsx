@@ -1,3 +1,17 @@
+// (작성자: 김하정) 260717 최초 작성, 260726 모니터링 화면 idle 문구 숨김 처리
+// 기능: 새 알람이 발생하면 화면 우측 하단에 토스트 팝업 + 사이렌 소리로 즉시 알려주는
+//       전역 알림 컴포넌트. 어떤 화면(탭)에 있든 항상 떠 있다(MainLayout.jsx가 최상위에 배치).
+// 출력: 새 알람 발생 시 토스트 카드(위치+유형, 몇 초 후 자동 소멸/X로 즉시 닫기 가능).
+//       알람이 하나도 없을 때는 "새로운 알림이 없습니다" 안내(모니터링 화면 제외 —
+//       그 화면은 배치도/알람 패널이 이미 같은 정보를 보여줘서 중복이라 숨긴다).
+// 사용 함수/라이브러리:
+//   - react의 useState/useRef/useEffect: 화면에 떠 있는 토스트 목록, "이미 알림을
+//     띄운 알람 id" 기록(새로고침 복원 시 과거 알람까지 다시 띄우지 않기 위함).
+//   - react-router-dom의 useLocation: 지금 어느 화면인지 확인해 모니터링 화면에서만
+//     idle 문구를 숨긴다.
+//   - Web Audio API(AudioContext/OscillatorNode/GainNode) — 브라우저 내장 오디오
+//     합성 기능으로, 별도 mp3 파일 없이 사이렌 소리를 직접 만들어 재생한다(playSiren).
+//   - store/useDashboardStore.js의 alarms/notificationSettings 구독.
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Bell, ShieldAlert, HeartPulse, MoonStar, Radar, X } from "lucide-react";
@@ -59,7 +73,7 @@ function NotificationToast() {
     // 보여주고 있어서, 우측 하단에 뜨는 "새로운 알림이 없습니다" 안내까지 겹치면 정보가
     // 중복돼 보인다는 피드백에 따라 이 화면에서만 idle(알림 없음) 상태 표시를 끈다 —
     // 실제 알람이 새로 발생했을 때 뜨는 토스트 자체는 다른 화면과 동일하게 계속 뜬다
-    // (2026-07-26 피드백).
+    // (작성자: 김하정, 260726 피드백 반영).
     const isMonitoring = pathname === "/";
     const alarms = useDashboardStore((s) => s.alarms);
     const notificationSettings = useDashboardStore((s) => s.notificationSettings);

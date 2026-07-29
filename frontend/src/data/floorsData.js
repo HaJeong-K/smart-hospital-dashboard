@@ -1,5 +1,23 @@
-// 병실/구역(zone)/환자 관련 공용 상수 & 헬퍼.
-// hospital.config.js(초기 시드 데이터)와 store/컴포넌트가 공통으로 사용한다.
+// (작성자: 김하정 · 지기석 공동) 260713 최초 작성, 이후 지속 확장
+// 기능: 이 앱 전체가 공유하는 "데이터 모델" 정의 파일 — 병실 종류, 구역(zone) 종류,
+//       5색 상태 규칙, 알람 종류, 환자/침대 자료구조와 이를 다루는 헬퍼 함수들을
+//       한 곳에 모아둔다. 여기 있는 함수를 store(useDashboardStore.js)와 거의 모든
+//       화면 컴포넌트가 가져다 쓴다.
+// 출력: 이 파일 자체는 화면을 그리지 않는다 — 상수(ROOM_TYPES, STATUS_META 등)와
+//       함수(bedCode, resolveAlarmTypeLabel, buildSeedRooms 등)를 내보내는 "도구 상자".
+// 담당 구분(기능을 반으로 나눠 작업):
+//   - 김하정 담당: 알람/상태 판정 로직 — STATUS_META, ALARM_TYPE_TO_STATUS,
+//     ALARM_TYPE_LABEL, isPatientVitalAlarmType, ANOMALY_LABEL, resolveAlarmTypeLabel,
+//     worstStatus, RESOLUTION_LABEL — 전부 "지금 이 구역/침대가 어떤 색으로, 어떤
+//     알람 문구로 보여야 하는가"를 결정하는 실시간 관제용 로직이다.
+//   - 지기석 담당: 병실/구역 구조 생성·수정 로직 — ROOM_TYPES, ZONE_KINDS, makePatient,
+//     bedCode, makeBeds, patientRoom/sharedRoom, createDrawnRoom, rebuildRoomStructure,
+//     setBedCount, addZoneToRoom/removeZoneFromRoom, buildSeedRooms — 전부 "병실이
+//     어떻게 만들어지고 편집되는가"를 다루는 관리자(Floor Editor/호실별 관리)용 로직이다.
+// 사용 라이브러리: 순수 자바스크립트만 사용(외부 라이브러리 없음) — 값 객체와 배열
+//       메서드(map/filter/find 등)만으로 구현되어 있어, 실제 DB/백엔드로 교체할 때도
+//       이 파일의 함수 시그니처(입력→출력)만 유지하면 호출부(store/컴포넌트)는
+//       그대로 재사용할 수 있다.
 //
 // 병실은 1인실일 수도, 다인실(여러 병상)일 수도 있다. 병실(room)은 침상(bed) 배열을 가지며,
 // 각 침상은 별도의 센서 존(zone)으로 관리되고 환자(patient)가 배정되거나 공석일 수 있다.
@@ -15,7 +33,7 @@
 
 // 계단/엘리베이터는 여기(방 유형)에 없다 — 방이 아니라 문(door)과 동일하게 순수 구조
 // 심볼이라 floor.structures에 별도로 저장되고, Floor Editor 전용 도구로 바로 놓는다
-// (utils/structureGeometry.js의 createStructure 참고, 2026-07-22 피드백).
+// (utils/structureGeometry.js의 createStructure 참고, 작성자: 김하정 · 지기석, 260722 피드백 반영).
 export const ROOM_TYPES = {
     patient: { label: "병실" },
     toilet: { label: "공용화장실" },
@@ -30,7 +48,7 @@ export const ROOM_TYPES = {
 // 존이고, 그 외(화장실/샤워장 등)는 그 병실이 실제로 갖춘 설비만큼만 호실별 관리에서
 // 사용자가 직접 추가/삭제한다 — 예전에는 병실을 만들면 화장실이 무조건 자동으로 1개
 // 딸려왔는데, 실제 병원은 화장실이 없는 병실도 있고 샤워장처럼 다른 설비도 있어서
-// 실제 배치와 다르게 강제되는 문제가 있었다 (2026-07-25 피드백). 종류를 늘리려면
+// 실제 배치와 다르게 강제되는 문제가 있었다 (작성자: 김하정 · 지기석, 260725 피드백 반영). 종류를 늘리려면
 // 여기 항목만 추가하면 된다.
 export const ZONE_KINDS = {
     bed: { label: "침대" },
@@ -40,7 +58,7 @@ export const ZONE_KINDS = {
 
 // 병실 상태 색상 규칙 (요청 반영)
 // 정상 🟢 / 움직임 없음 🔵 / 호흡 이상 🟠 / 낙상 🔴 / 센서 오류 ⚫ (5색 고객 색상 규칙,
-// 변경 금지) / 센서 없음 ⚪ (2026-07-25 피드백으로 추가 — 창고 등 애초에 센서가
+// 변경 금지) / 센서 없음 ⚪ (작성자: 김하정 · 지기석, 260725 피드백 반영으로 추가 — 창고 등 애초에 센서가
 // 설치되지 않은 구역임을 나타내는 회색. "센서 오류"(센서는 있는데 고장/오작동)와는
 // 다른 개념이라 별도 상태로 분리했다.)
 // priority가 높을수록 더 위급하게 취급되어 방/카드의 대표 상태로 노출된다.
@@ -78,7 +96,7 @@ export function isPatientVitalAlarmType(type) {
 // 같은 특정 환자 상태를 알람으로 띄울 수 없다 — 감지할 환자 자체가 없기 때문이다. 그래도
 // 센서가 뭔가를 감지해 알람이 발생하면(예: 미배정 상태에서 사람이 지나가거나 장비가
 // 움직이는 등), 실제 환자 상태인 것처럼 오인시키지 않도록 "이상탐지"로 표시한다
-// (2026-07-26 피드백).
+// (작성자: 김하정 · 지기석, 260726 피드백 반영).
 export const ANOMALY_LABEL = "이상탐지";
 
 export function resolveAlarmTypeLabel(type, bed) {
@@ -103,7 +121,7 @@ export function worstStatus(zones) {
 }
 
 // 환자 실명은 다루지 않는다 — 화면 어디에도 출력하지 않고, 데이터 모델에도 담지 않는다
-// (2026-07-26 피드백). 대신 bedCode()가 만드는 위치기반 코드로 환자를 식별한다.
+// (작성자: 김하정 · 지기석, 260726 피드백 반영). 대신 bedCode()가 만드는 위치기반 코드로 환자를 식별한다.
 let patientSeq = 0;
 function makePatient(data) {
     patientSeq += 1;
@@ -140,7 +158,7 @@ function makeBeds(roomId, patientsData = []) {
 
 // 구역(zone)마다 센서 1개씩 자동 배정 — Room Property에서 "대표 상태"를 "센서 없음"으로
 // 바꾸면 이 방의 센서를 전부 비우고(0개), 반대로 다른 상태로 바꾸면 다시 이걸로 복원한다
-// (2026-07-25 피드백).
+// (작성자: 김하정 · 지기석, 260725 피드백 반영).
 export function autoSensors(zones) {
     return zones.map((zone) => ({ id: `${zone.id}__snr`, type: "MMWAVE" }));
 }
@@ -156,7 +174,7 @@ function extraZone(roomId, kind, index = 1) {
 
 // 다인실을 포함한 병실(patient) 생성. patientsData 배열 길이 = 병상 수 (null이면 공석).
 // extraZones(화장실/샤워장 등 침대 외 설비)는 그 병실이 실제로 갖춘 것만 명시적으로 넘긴다
-// — 예전처럼 화장실이 자동으로 끼워지지 않는다 (2026-07-25 피드백).
+// — 예전처럼 화장실이 자동으로 끼워지지 않는다 (작성자: 김하정 · 지기석, 260725 피드백 반영).
 function patientRoom(id, roomNo, polygon, patientsData, extraZones = []) {
     const beds = makeBeds(id, patientsData);
     const zones = [
@@ -174,7 +192,7 @@ function patientRoom(id, roomNo, polygon, patientsData, extraZones = []) {
         status: { room: "normal" },
         // 병실 단위로 담당자가 직접 지정하는 고위험군 표시 — 환자 개인의 누적 낙상/호흡이상
         // 점수(topRiskPatients)와는 별개로, "이 병실 자체를 주의 깊게 살펴야 한다"는 운영
-        // 판단을 반영하는 수동 플래그다 (2026-07-26 피드백).
+        // 판단을 반영하는 수동 플래그다 (작성자: 김하정 · 지기석, 260726 피드백 반영).
         isHighRiskRoom: false,
     };
 }
@@ -198,7 +216,7 @@ function sharedRoom(id, roomNo, type, polygon) {
 // Floor Editor 툴바에서 먼저 "구역 유형"(병실/공용화장실/공용공간/처치실/복도/대기실/
 // 기타)을 고른 다음 드래그하므로, 그 유형 그대로 생성한다 — 예전처럼 일단 "병실 아님"
 // (공용공간)으로 만든 뒤 Room Property에서 유형을 다시 바꾸는 별도 단계가 필요 없다
-// (2026-07-26 피드백). 병실이면 침대 1개가 있는 병실로 시작하고, 그 외 유형은 기존과
+// (작성자: 김하정 · 지기석, 260726 피드백 반영). 병실이면 침대 1개가 있는 병실로 시작하고, 그 외 유형은 기존과
 // 동일하게 단일 구역의 비(非)병실 공간으로 생성한다.
 export function createDrawnRoom(id, roomNo, polygon, type = "common") {
     if (type === "patient") {
@@ -216,7 +234,7 @@ export function rebuildRoomStructure(room) {
         // "area"는 병실이 아닌 공용 구역(공용공간 등)에만 쓰는 kind라, 공용공간을 병실로
         // 바꿀 때는 버려야 한다 — ZONE_KINDS(침대/화장실/샤워장)에 있는 kind만 살린다.
         // 예전엔 area까지 살아남아서 병실 안에 정체불명 유령 구역으로 남는 버그가 있었다
-        // (2026-07-25 피드백, 심각 #1).
+        // (작성자: 김하정 · 지기석, 260725 피드백 반영, 심각 #1).
         const keptExtraZones = (room.zones || []).filter((z) => ZONE_KINDS[z.kind] && z.kind !== "bed");
         const zones = [
             ...beds.map((bed) => ({ id: bed.zoneId, label: bed.label, kind: "bed", status: "normal", alarmType: null })),
@@ -247,7 +265,7 @@ export function setBedCount(room, count) {
 }
 
 // 병실에 존(침대/화장실/샤워장 등)을 하나 추가한다 — 호실별 관리에서 실제로 그 병실에
-// 있는 설비만큼만 사용자가 직접 구성할 수 있게 한다 (2026-07-25 피드백). kind가
+// 있는 설비만큼만 사용자가 직접 구성할 수 있게 한다 (작성자: 김하정 · 지기석, 260725 피드백 반영). kind가
 // "bed"면 다음 번호 침대를 추가한다(setBedCount 재사용). 그 외 종류는 새 존을
 // 하나 만들어 붙인다 — 같은 방/같은 종류라도 id가 겹치지 않도록 랜덤 접미사를 쓴다.
 export function addZoneToRoom(room, kind) {

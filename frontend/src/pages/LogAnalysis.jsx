@@ -1,3 +1,22 @@
+// (작성자: 지기석) 260726 신규 작성(알람관리+과거이력+통계 3개 화면 통합), 이후
+// 260726~260729 통계 항목 확장 및 표 정렬 버그 수정
+// 기능: 사이드바 "로그 분석" 메뉴("/logs")의 화면 — 서브탭 3개(실시간 알람/이력 조회/
+//       통계·분석)로 알람 관련 화면을 전부 모았다. 예전에는 "알람관리"·"과거이력"·
+//       "통계"가 각각 별도 메뉴였는데, 전부 알람/이벤트 데이터를 다루는 화면이라는
+//       공통 목적이 있어 하나로 통합했다.
+// 출력:
+//   - 실시간 알람 탭: 지금 발생 중인 알람 목록 표(확인/확인완료/오탐 버튼 포함).
+//   - 이력 조회 탭: 발생+해제 이력을 전부 모은 표(기간/키워드/상태로 필터링).
+//   - 통계·분석 탭: 시설 현황, 위험 추이 그래프, 호실별/유형별/요일별/시간대별 발생
+//     빈도, 이상탐지 위치, 센서 오류 통계, CSV 내보내기.
+// 사용 함수/컴포넌트/라이브러리:
+//   - react의 useState/useMemo: 탭 전환, 필터 조건, 필터링된 목록 캐싱.
+//   - store/useDashboardStore.js: alarms(활성 알람)/eventLog(이력) 구독,
+//     resolveAlarm/ackAlarm 액션.
+//   - utils/stats.js의 여러 get*Stats 함수: 원본 데이터를 화면에 바로 그릴 수 있는
+//     집계 결과로 변환(자세한 설명은 stats.js 파일 헤더 참고).
+//   - data/floorsData.js: 알람 유형 이름표/상태 색/침대 코드 등 표시용 상수.
+//   - components/stats/TrendBarChart.jsx: 막대그래프 렌더링.
 import { useMemo, useState } from "react";
 import {
     Search,
@@ -66,27 +85,14 @@ function AlarmsTab() {
     const alarms = useDashboardStore((s) => s.alarms);
     const resolveAlarm = useDashboardStore((s) => s.resolveAlarm);
     const ackAlarm = useDashboardStore((s) => s.ackAlarm);
-    const triggerRandomAlarm = useDashboardStore((s) => s.triggerRandomAlarm);
 
     return (
         <>
+            {/* 테스트 알람을 직접 발생시키는 버튼은 여기 있었으나, 실제 병원에서는 쓰지 않는
+                개발/점검용 기능이라 별도 관리자 페이지(/admin, "테스트 알람" 탭)로 옮겼다
+                (작성자: 지기석, 260726 피드백 반영 6번). */}
             <div className="page-title" style={{ marginBottom: 12 }}>
                 <p style={{ margin: 0 }}>위치(호실/구역) 상세와 함께 알람을 확인하고, {RESOLUTION_LABEL.confirmed} / 오탐으로 분류합니다.</p>
-
-                <div className="chip-group">
-                    <button className="chip" onClick={() => triggerRandomAlarm("fall")}>
-                        <ShieldAlert size={14} /> 낙상
-                    </button>
-                    <button className="chip" onClick={() => triggerRandomAlarm("breath")}>
-                        <HeartPulse size={14} /> 호흡이상
-                    </button>
-                    <button className="chip" onClick={() => triggerRandomAlarm("inactivity")}>
-                        <MoonStar size={14} /> 움직임 없음
-                    </button>
-                    <button className="chip" onClick={() => triggerRandomAlarm("sensor")}>
-                        <Radar size={14} /> 센서 오류
-                    </button>
-                </div>
             </div>
 
             <div className="stat-tile-row">
@@ -122,14 +128,13 @@ function AlarmsTab() {
                                 <th>위치</th>
                                 <th>유형</th>
                                 <th>심각도</th>
-                                <th>환자</th>
                                 <th>확인</th>
                                 <th>처리</th>
                             </tr>
                         </thead>
                         <tbody>
                             {alarms.length === 0 && (
-                                <tr><td colSpan={7} className="room-empty">활성 알람이 없습니다.</td></tr>
+                                <tr><td colSpan={6} className="room-empty">활성 알람이 없습니다.</td></tr>
                             )}
                             {alarms.map((a) => {
                                 const Icon = TYPE_ICON[a.type] || TriangleAlert;
@@ -144,7 +149,6 @@ function AlarmsTab() {
                                                 {SEVERITY_LABEL[statusKey]}
                                             </span>
                                         </td>
-                                        <td>{a.patientCode || "-"}</td>
                                         <td>
                                             {a.acked ? (
                                                 <span className="badge-tag success"><Eye size={12} /> 확인됨</span>
@@ -211,11 +215,16 @@ function HistoryTab() {
         }
 
         const q = historyKeyword.trim().toLowerCase();
-        if (!q) return list;
-        return list.filter((e) => {
-            const haystack = `${e.floorName} ${e.roomNo} ${e.zoneLabel} ${e.patientCode || ""} ${e.typeLabel}`.toLowerCase();
-            return haystack.includes(q);
-        });
+        if (q) {
+            list = list.filter((e) => {
+                const haystack = `${e.floorName} ${e.roomNo} ${e.zoneLabel} ${e.typeLabel}`.toLowerCase();
+                return haystack.includes(q);
+            });
+        }
+
+        // Event Timeline과 동일하게, 확인/오탐 처리 여부와 무관하게 항상 최신 시각이
+        // 먼저 오도록 명시적으로 정렬한다 (작성자: 지기석, 260729 피드백 반영).
+        return [...list].sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
     }, [eventLog, historyFilter, historyKeyword, dateFrom, dateTo]);
 
     const clearDateRange = () => {
@@ -259,15 +268,26 @@ function HistoryTab() {
                 <div className="search-bar toolbar-search" style={{ width: 320 }}>
                     <Search size={16} />
                     <input
-                        placeholder="호실 / 구역 / 환자 코드 검색"
+                        placeholder="호실 / 구역 / 이벤트 유형 검색"
                         value={historyKeyword}
                         onChange={(e) => setHistoryKeyword(e.target.value)}
                     />
                 </div>
             </div>
 
+            {/* 전체/발생/확인 완료/오탐 필터를 바꿔도 시각/위치/내용/구분 열의 위치와 폭이
+                흔들리지 않도록 열 너비를 고정한다 — 기본(auto) 표 레이아웃은 그 순간 화면에
+                보이는 글자 길이에 맞춰 열 폭을 다시 계산하기 때문에, 필터를 바꿔 "구분" 열의
+                내용(발생/확인 완료/오탐, 글자 수가 서로 다름)이 달라질 때마다 표 전체가 들썩여
+                보이는 문제가 있었다 (작성자: 지기석, 260729 피드백 반영). */}
             <div className="table-wrap">
-                <table className="data-table">
+                <table className="data-table history-table">
+                    <colgroup>
+                        <col style={{ width: "20%" }} />
+                        <col style={{ width: "32%" }} />
+                        <col style={{ width: "30%" }} />
+                        <col style={{ width: "18%" }} />
+                    </colgroup>
                     <thead>
                         <tr>
                             <th>시각</th>
@@ -284,7 +304,7 @@ function HistoryTab() {
                             <tr key={`${e.id}-${e.action}`}>
                                 <td>{formatDateTime(e.time)}</td>
                                 <td>{e.floorName} {e.roomNo} · {e.zoneLabel}</td>
-                                <td>{e.typeLabel}{e.patientCode ? ` · ${e.patientCode}` : ""}</td>
+                                <td>{e.typeLabel}</td>
                                 <td>
                                     {e.action === "occurred" ? (
                                         <span className="badge-tag danger">발생</span>
@@ -321,9 +341,9 @@ const PERIODS = [
 // 통계·분석 서브탭 — 시설 전체/층별 현황 + 기간별(일/주/월) 위험 발생 추이 + 호실별
 // 위험 발생 빈도 + 센서 연결률 + 이벤트 유형별/요일별 통계 + 평균 처리 시간 + 이상탐지
 // 발생 현황. (실제 데이터 기반, 하드코딩 없음. 평균 호흡수 관련 지표는 실제 활력징후
-// 시계열 로그가 없어 의미 없는 시뮬레이션 수치였기 때문에 제거함 — 2026-07-26 피드백.
+// 시계열 로그가 없어 의미 없는 시뮬레이션 수치였기 때문에 제거함 — 작성자: 지기석, 260726 피드백 반영.
 // 유형별/요일별 분포, 평균 처리 시간, 이상탐지 현황은 분석을 더 다양하게 활용할 수
-// 있게 해달라는 2026-07-26 피드백으로 추가했다.)
+// 있게 해달라는 작성자: 지기석, 260726 피드백 반영으로 추가했다.)
 function StatsTab() {
     const floors = useDashboardStore((s) => s.hospital.floors);
     const eventLog = useDashboardStore((s) => s.eventLog);
@@ -733,7 +753,7 @@ const SUBTABS = [
 // 로그 분석 화면 — 실시간 알람(활성 알람 확인/처리) + 이력 조회(날짜별 과거 이력) +
 // 통계·분석(집계/추이/리포트 다운로드)을 서브탭 하나로 통합했다. 예전에는 "알람 관리"
 // "과거 이력" "통계"가 각각 별도 사이드바 메뉴였지만, 셋 다 "알람/이벤트 데이터를 다루는
-// 화면"이라는 목적이 같아 사이드바 항목 수를 줄이고 하나로 모았다 (2026-07-26 피드백).
+// 화면"이라는 목적이 같아 사이드바 항목 수를 줄이고 하나로 모았다 (작성자: 지기석, 260726 피드백 반영).
 function LogAnalysis() {
     const [tab, setTab] = useState("alarms");
 

@@ -1,3 +1,8 @@
+// (작성자: 김하정) 260722
+// 기능: 모니터링 화면에서 계단/엘리베이터/에스컬레이터 심볼을 그리는 읽기 전용 레이어
+//       (편집은 components/editor/StructureLayer.jsx가 담당).
+// 출력: 구조물 종류별 아이콘(계단/엘리베이터/에스컬레이터)을 평면도 위 저장된 위치에 그림.
+// 사용: components/room/{StairsIcon,ElevatorIcon,EscalatorIcon}.jsx.
 import StairsIcon from "../room/StairsIcon";
 import ElevatorIcon from "../room/ElevatorIcon";
 import EscalatorIcon from "../room/EscalatorIcon";

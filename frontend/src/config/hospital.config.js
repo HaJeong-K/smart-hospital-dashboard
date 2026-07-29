@@ -1,9 +1,23 @@
+// (작성자: 지기석) 260713, 3층 샘플 평면도 추가 260718
+// 기능: 앱을 맨 처음 켰을 때(localStorage에 저장된 데이터가 하나도 없을 때) 사용할
+//       "초기 데이터"를 정의한다. 병원 이름, 층 목록(1F/2F/3F), 각 층의 병실/구역
+//       배치까지 전부 여기서 만들어 store/useDashboardStore.js에 넘긴다.
+// 출력: 화면 출력은 없다 — hospitalConfig라는 JS 객체 하나를 내보낼 뿐이다.
+//       이 객체가 실제로 화면에 그려지는 것은 store가 상태로 받아들인 뒤,
+//       Dashboard.jsx/RoomsManager.jsx 등이 그 상태를 읽어 렌더링할 때다.
+// 사용 함수/라이브러리:
+//   - data/floorsData.js의 buildSeedRooms(floorId): 층 하나에 들어갈 병실/화장실/
+//     복도 등 초기 구역 목록을 만들어주는 함수 — 층마다 호출해서 rooms 배열을 채운다.
+//   - FLOOR3_SAMPLE_SVG/FLOOR3_SAMPLE_SRC: 실제 평면도 이미지를 아직 업로드하지
+//     않았을 때 "이렇게 보인다"를 미리 보여주기 위한 손그림 스타일 SVG를 데이터 URL로
+//     인코딩(encodeURIComponent)해 3층 배경 이미지 자리에 넣어둔 것 — 실제 병원
+//     도면이 아니라 데모용 예시 이미지다.
 import { buildSeedRooms } from "../data/floorsData";
 
 // 실제 평면도 이미지를 업로드하면 어떻게 보이는지 미리 확인할 수 있도록, 3층에는
 // 샘플 평면도(외벽/방 구획/문/복도 해칭/방위·축척 표시가 있는 건축 도면 스타일 SVG)를
 // 배경 이미지로 미리 넣어둔다. 실제로는 병원관리 > 로고/평면도 업로드에서 실사진이나
-// PDF에서 변환한 이미지를 올리면 이 자리를 그대로 대체한다 (2026-07-18 피드백, T58).
+// PDF에서 변환한 이미지를 올리면 이 자리를 그대로 대체한다 (작성자: 지기석, 260718 피드백 반영, T58).
 const FLOOR3_SAMPLE_SVG = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700">
   <rect x="0" y="0" width="1000" height="700" fill="#eef2f7"/>

@@ -1,3 +1,8 @@
+// (작성자: 김하정) 260713
+// 기능: 검색어 입력창 — 여러 화면(모니터링/호실별 관리)에서 재사용하는 공용 컴포넌트.
+// 출력: 돋보기 아이콘 + 텍스트 입력창.
+// 사용: 부모가 value/onChange를 넘겨 제어(controlled input)한다 — 검색 로직 자체는
+//       이 컴포넌트가 아니라 부모(Dashboard.jsx 등)가 담당한다.
 import { Search } from "lucide-react";
 
 // className을 통해 기존 .toolbar-search 스타일(레이아웃 CSS에 이미 정의됨)을 재사용할 수 있다.

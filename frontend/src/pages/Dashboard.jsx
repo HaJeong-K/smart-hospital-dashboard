@@ -1,3 +1,19 @@
+// (작성자: 김하정) 260713 최초 작성, 260726 환자 정보 패널 삭제 + 레이아웃 재배치
+// 기능: 사이드바 "모니터링" 메뉴("/" 경로)를 눌렀을 때 보이는 화면 — 병원의 실시간
+//       상태를 한눈에 보는 관제 화면이다. 층별 평면도, 발생 중인 알람, 이벤트 이력을
+//       한 화면에서 동시에 보여준다.
+// 출력: 상단 KPI 카드(현재 관제 중 환자 수/센서 연결률/오늘 위험 발생 건수), 검색·
+//       층선택·상태필터 툴바, 층별 평면도(최대 2개 나란히), 이벤트 타임라인, 우측
+//       Alarm 패널을 화면에 그린다.
+// 사용 함수/컴포넌트/라이브러리:
+//   - react의 useState/useMemo: 선택한 층·검색어·상태필터 같은 화면 전용 상태 보관,
+//     검색으로 걸러진 층 데이터 재계산 캐싱.
+//   - store/useDashboardStore.js: 층 목록, 선택된 층 id 등 실제 데이터를 구독.
+//   - components/floor/FloorCanvas.jsx: 평면도(SVG) 렌더링.
+//   - components/alarm/AlarmPanel.jsx / components/event/EventTimeline.jsx: 우측
+//     알람 목록 / 하단 이벤트 이력 목록.
+//   - components/dashboard/*: KPI 카드, 툴바, 층 선택, 상태 필터, 범례 등 이 화면
+//     전용 하위 컴포넌트.
 import { useMemo, useState } from "react";
 import { MapPinned } from "lucide-react";
 
@@ -6,7 +22,6 @@ import { useDashboardStore } from "../store/useDashboardStore";
 import FloorCanvas from "../components/floor/FloorCanvas";
 import FloorLegend from "../components/dashboard/FloorLegend";
 
-import PatientPanel from "../components/patient/PatientPanel";
 import AlarmPanel from "../components/alarm/AlarmPanel";
 
 import EventTimeline from "../components/event/EventTimeline";
@@ -19,7 +34,7 @@ import SearchBar from "../components/layout/Header/SearchBar";
 
 // 병실 번호 검색어로 방을 걸러낸 floor 객체를 새로 만든다 — 상태 필터(RoomFilter)와 달리
 // 검색은 "찾고 있는 특정 방"을 좁히는 용도라 일치하지 않는 방을 화면에서 제외한다.
-// 환자 실명은 다루지 않으므로(2026-07-26 피드백) 검색은 호실 번호 기준으로만 동작한다.
+// 환자 실명은 다루지 않으므로(작성자: 김하정, 260726 피드백 반영) 검색은 호실 번호 기준으로만 동작한다.
 function applySearch(floor, keyword) {
     if (!floor) return floor;
     const q = keyword.trim().toLowerCase();
@@ -40,7 +55,7 @@ function Dashboard() {
     const selectedFloorId = useDashboardStore((s) => s.selectedFloorId);
     const setSelectedFloorId = useDashboardStore((s) => s.setSelectedFloorId);
     // 오른쪽에 보여줄 층 — 사용자가 직접 고르거나, 알람 발생 시 우선순위로 밀려난 이전
-    // primary 층이 여기 채워진다(triggerAlarm, 2026-07-25 피드백 1번). null이면 선택한
+    // primary 층이 여기 채워진다(triggerAlarm, 작성자: 김하정, 260725 피드백 반영 1번). null이면 선택한
     // 층의 다음 층(없으면 이전 층)을 기본값으로 자동 계산한다.
     const secondaryFloorId = useDashboardStore((s) => s.secondaryFloorId);
     const setSecondaryFloorId = useDashboardStore((s) => s.setSecondaryFloorId);
@@ -48,10 +63,6 @@ function Dashboard() {
     // 상태 필터 — 다중 선택(체크박스). 빈 Set이면 필터링 없이 전체 표시.
     const [filters, setFilters] = useState(() => new Set());
     const [keyword, setKeyword] = useState("");
-
-    // 선택한 방 — 층을 두 개 동시에 보여주므로, 어느 층의 방을 클릭했는지도 함께
-    // 기억해야 한다(같은 roomId가 서로 다른 층에 존재할 수 있음).
-    const [activeRoom, setActiveRoom] = useState(null); // { floorId, roomId }
 
     const toggleFilter = (key) => {
         setFilters((prev) => {
@@ -86,17 +97,6 @@ function Dashboard() {
         return floors[index + 1] || floors[index - 1] || null;
     }, [floors, primaryFloor, secondaryFloorId]);
 
-    const selectedRoom = useMemo(() => {
-        if (!activeRoom) return null;
-        // 알람 발생으로 다른 층이 우선순위로 자동 전환되면(triggerAlarm), 선택해 두었던
-        // 방의 층이 화면에서 아예 사라질 수 있다 — 그 경우 정보 패널도 같이 비워서
-        // 지금 안 보이는 층의 방 정보가 계속 남아있지 않게 한다 (2026-07-25 피드백).
-        const isFloorVisible = activeRoom.floorId === primaryFloor?.id || activeRoom.floorId === secondaryFloor?.id;
-        if (!isFloorVisible) return null;
-        const f = floors.find((f) => f.id === activeRoom.floorId);
-        return f?.rooms.find((r) => r.id === activeRoom.roomId) || null;
-    }, [floors, activeRoom, primaryFloor, secondaryFloor]);
-
     const displayPrimary = useMemo(() => applySearch(primaryFloor, keyword), [primaryFloor, keyword]);
     const displaySecondary = useMemo(() => applySearch(secondaryFloor, keyword), [secondaryFloor, keyword]);
 
@@ -128,26 +128,21 @@ function Dashboard() {
                     floors={floors}
                     leftFloorId={primaryFloor.id}
                     rightFloorId={secondaryFloor?.id}
-                    onLeftChange={(id) => {
-                        setSelectedFloorId(id);
-                        // 층을 바꾸면 이전 층에서 선택했던 방 정보는 더 이상 유효하지 않으므로 비운다.
-                        setActiveRoom(null);
-                    }}
-                    onRightChange={(id) => {
-                        setSecondaryFloorId(id);
-                        setActiveRoom(null);
-                    }}
+                    onLeftChange={setSelectedFloorId}
+                    onRightChange={setSecondaryFloorId}
                 />
 
                 <RoomFilter selected={filters} onToggle={toggleFilter} onClear={clearFilters} />
             </TopToolbar>
 
             <div className="dashboard">
-                {/* 평면도(1~2개) + 선택한 병실 정보를 하나의 카드로 합친다 — 예전에는 평면도가
-                    카드 두 개로 따로 떨어져 있어 층마다 범례(색상 안내)가 중복 표시됐고,
-                    병실 정보는 별도 카드(Patient Information)로 분리돼 있었다. 범례는 이 카드의
-                    공용 헤더에서 한 번만 보여주고, 층 이름은 각 평면도 위 작은 라벨로 구분하며,
-                    선택한 병실 정보는 평면도 바로 아래에 이어서 보여준다 (2026-07-25 피드백). */}
+                {/* 평면도(1~2개) + 이벤트 타임라인을 하나의 카드로 합친다 — 예전에는 평면도가
+                    카드 두 개로 따로 떨어져 있어 층마다 범례(색상 안내)가 중복 표시됐다. 범례는
+                    이 카드의 공용 헤더에서 한 번만 보여주고, 층 이름은 각 평면도 위 작은 라벨로
+                    구분한다 (작성자: 김하정, 260725 피드백 반영). 환자 정보 패널(Patient Information)은 "누구에게
+                    일어난 일인지는 감지하지 않는다"는 원칙에 따라 완전히 삭제되었고(작성자: 김하정, 260726
+                    피드백 반영), 그 자리를 이벤트 타임라인이 전체 폭으로 차지해 평면도와 함께 가장
+                    먼저 눈에 띄도록 배치했다. */}
                 <div className="floor-plans-card">
                     <div className="floor-header">
                         <h2>
@@ -163,35 +158,27 @@ function Dashboard() {
                             <FloorCanvas
                                 floor={displayPrimary}
                                 statusFilter={filters}
-                                onRoomClick={(room) => setActiveRoom({ floorId: primaryFloor.id, roomId: room.id })}
                             />
 
                             <FloorCanvas
                                 floor={displaySecondary}
                                 statusFilter={filters}
-                                onRoomClick={(room) => setActiveRoom({ floorId: secondaryFloor.id, roomId: room.id })}
                             />
                         </div>
                     ) : (
                         <FloorCanvas
                             floor={displayPrimary}
                             statusFilter={filters}
-                            onRoomClick={(room) => setActiveRoom({ floorId: primaryFloor.id, roomId: room.id })}
                         />
                     )}
 
-                    {/* 병실 클릭 정보 + 이벤트 이력을 평면도 카드 하단에 반반으로 나눠 보여준다
-                        — 그만큼 우측 Alarm 패널이 세로 공간을 전부 차지할 수 있게 된다
-                        (2026-07-25 피드백 — Alarm창을 더 크게). */}
                     <div className="floor-plans-card__detail">
-                        <PatientPanel floorId={activeRoom?.floorId || primaryFloor.id} room={selectedRoom} />
-
                         <EventTimeline />
                     </div>
                 </div>
 
                 {/* 우측 세로 패널 — 이제 Alarm 하나만 남아 세로 공간 전체를 차지한다
-                    (2026-07-25 피드백). */}
+                    (작성자: 김하정, 260725 피드백 반영). */}
                 <div className="bottom-panels">
                     <AlarmPanel />
                 </div>
