@@ -54,6 +54,26 @@ describe("triggerAlarm", () => {
         expect(room.status.room).toBe("danger");
     });
 
+    it("이미 처리 중(미해제)인 구역에 같은 zoneId로 다시 발생시켜도 알람이 중복 생성되지 않는다", () => {
+        useDashboardStore.getState().triggerAlarm("3F", "301", "301__bed1", "fall");
+        useDashboardStore.getState().triggerAlarm("3F", "301", "301__bed1", "inactivity");
+
+        const state = useDashboardStore.getState();
+        expect(state.alarms.length).toBe(1);
+        expect(state.eventLog.length).toBe(1);
+    });
+
+    it("해제된 뒤에는 같은 구역에서 다시 알람이 발생할 수 있다", () => {
+        useDashboardStore.getState().triggerAlarm("3F", "301", "301__bed1", "fall");
+        const alarmId = useDashboardStore.getState().alarms[0].id;
+        useDashboardStore.getState().resolveAlarm(alarmId, "confirmed");
+
+        useDashboardStore.getState().triggerAlarm("3F", "301", "301__bed1", "fall");
+
+        const state = useDashboardStore.getState();
+        expect(state.alarms.length).toBe(1);
+    });
+
     it("'센서 없음'으로 수동 지정된 방은 알람이 발생해도 대표 상태가 유지된다", () => {
         useDashboardStore.setState((s) => {
             const hospital = structuredClone(s.hospital);

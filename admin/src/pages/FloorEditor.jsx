@@ -30,6 +30,9 @@ import {
     Minus,
     DoorOpen,
     Footprints,
+    Loader2,
+    CheckCircle2,
+    AlertTriangle,
 } from "lucide-react";
 
 import EditorToolbar from "../components/editor/EditorToolbar";
@@ -44,6 +47,7 @@ function FloorEditor({ floorId, onExit }) {
     const floors = useAdminStore((s) => s.hospital.floors);
     const saveFloorRooms = useAdminStore((s) => s.saveFloorRooms);
     const setHospital = useAdminStore((s) => s.setHospital);
+    const backendSyncStatus = useAdminStore((s) => s.backendSyncStatus);
 
     // store에 이미 존재하는 층이면 그 데이터가 최신 정본(正本)이다.
     const floor =
@@ -102,9 +106,12 @@ function FloorEditor({ floorId, onExit }) {
         [rooms, selectedRoom],
     );
 
+    // (지기석, 260730 재검토) 이전에는 store에 반영하자마자 "관리자 앱에 즉시
+    // 반영됩니다"라고 alert()로 단정했는데, 실제 backendSync.js의 PUT /hospital은
+    // 800ms 디바운스 후에야 나가고 그마저 실패할 수 있다 — 헤더의 동기화 상태
+    // 배지(backendSyncStatus)로 실제 결과를 보여주는 방식으로 바꿨다.
     const saveFloor = () => {
         saveFloorRooms(floorId, rooms, { src: background }, walls, doors, structures);
-        alert("저장되었습니다. 관리자 앱에 즉시 반영됩니다.");
     };
 
     // 층 이름은 방 배치(rooms/walls/doors)와 달리 "저장" 버튼을 눌러야 반영되는 초안이
@@ -153,6 +160,22 @@ function FloorEditor({ floorId, onExit }) {
                         <Save size={18} />
                         저장
                     </button>
+
+                    {backendSyncStatus === "syncing" && (
+                        <span className="sync-status sync-status--syncing">
+                            <Loader2 size={14} className="spin" /> 서버 저장 중...
+                        </span>
+                    )}
+                    {backendSyncStatus === "synced" && (
+                        <span className="sync-status sync-status--synced">
+                            <CheckCircle2 size={14} /> 서버에 저장됨
+                        </span>
+                    )}
+                    {backendSyncStatus === "error" && (
+                        <span className="sync-status sync-status--error">
+                            <AlertTriangle size={14} /> 서버 저장 실패
+                        </span>
+                    )}
 
                 </div>
 

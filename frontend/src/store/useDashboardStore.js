@@ -33,6 +33,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import hospitalConfig from "../config/hospital.config";
+import { LAST_EVENT_ID_KEY } from "../constants/storageKeys";
 import {
     worstStatus,
     ALARM_TYPE_TO_STATUS,
@@ -269,9 +270,12 @@ function buildInitialHospital() {
 }
 
 // 초기 mock 사용자 목록 — 실제 인증/백엔드 연동 전까지 프론트 단독으로 권한 개념만 시연한다.
+// (지기석, 260730 재검토) 원래 첫 항목이 실제 팀원 이름 + 실제로 보이는 개인 Gmail
+// 주소로 채워져 있었다 — 데모용 목업 데이터에 실제 개인정보가 그대로 커밋되어 있던
+// 것이라, 다른 두 항목과 같은 "역할 말장난" 스타일의 가상 이름으로 바꾸고 이메일도 비웠다.
 function buildInitialUsers() {
     return [
-        { id: "user-1", name: "김하정", role: "관리자", email: "beankonic@gmail.com" },
+        { id: "user-1", name: "김관리", role: "관리자", email: "" },
         { id: "user-2", name: "박수간", role: "수간호사", email: "" },
         { id: "user-3", name: "이당직", role: "간호사", email: "" },
     ];
@@ -306,8 +310,14 @@ export const useDashboardStore = create(
             setSelectedFloorId: (floorId) => set({ selectedFloorId: floorId }),
             setSecondaryFloorId: (floorId) => set({ secondaryFloorId: floorId }),
 
-            toggleConnection: () =>
-                set((s) => ({ connectionStatus: s.connectionStatus === "connected" ? "disconnected" : "connected" })),
+            // 폴링 훅(useSensorEventPolling/useHospitalStructurePolling)이 실제 fetch
+            // 성공/연속 실패에 따라 호출하는 액션 — "진짜" 연결 상태를 반영한다.
+            // (지기석, 260730 재검토) 원래 있던 toggleConnection은 수동 클릭(데모/진단용)만
+            // 바꾸고 폴링 성공/실패와는 무관해서, 백엔드가 죽어도 화면은 계속 "연결됨"으로
+            // 보이는 문제가 있었다 — 실제 상태를 반영하는 이 액션들로 교체하고 toggleConnection은
+            // 제거했다(SystemStatus.jsx/SettingsPage.jsx도 즉시 재확인 방식으로 함께 수정).
+            markBackendReachable: () => set({ connectionStatus: "connected" }),
+            markBackendUnreachable: () => set({ connectionStatus: "disconnected" }),
 
             // ---- 침상(bed)별 환자 정보 (F6, 1인실/다인실 공통) ----
             // patch가 null이면 퇴실(공석) 처리, 아니면 기존 환자 정보에 병합(신규면 새로 생성)
@@ -370,8 +380,11 @@ export const useDashboardStore = create(
             },
 
             // (작성자: 김하정) 260730 신규 작성 — 관리자 앱(admin/)에서 층/호실 구조가
-            // 바뀔 때마다 postMessage로 전송해오는 hospital 스냅샷을 반영한다
-            // (hooks/useAdminBridge.js가 SYNC_HOSPITAL 메시지를 받으면 호출).
+            // 바뀐 hospital 스냅샷을 반영한다(hooks/useHospitalStructurePolling.js가
+            // GET /hospital 폴링 결과로 호출). (지기석, 260730 재검토) 원래는
+            // postMessage(SYNC_HOSPITAL)로도 호출되도록 되어 있었으나, 그 발신처인
+            // admin/src/dashboardBridge.js가 죽은 코드로 확인되어 삭제되면서 지금은
+            // 백엔드 폴링만이 유일한 호출 경로다.
             // mergeHospitalFromAdmin이 "구조는 admin 값, 실시간 상태는 기존 값 유지"
             // 원칙으로 안전하게 합쳐주지만, 관리자 쪽에서 층/호실 자체를 삭제한
             // 경우에는 그 자리에 걸려 있던 활성 알람이 가리키는 곳이 없어지므로
@@ -402,6 +415,14 @@ export const useDashboardStore = create(
                 if (!found) return;
                 const zone = found.room.zones.find((z) => z.id === zoneId);
                 if (!zone) return;
+                // 이미 처리 중(미해제)인 알람이 있는 구역이면 중복 알람 카드를 만들지
+                // 않는다 — 이전에는 이 가드가 없어 모뎀/센서가 같은 상황을 여러 번
+                // 감지·전송하면 같은 구역에 알람 카드가 계속 중복으로 쌓였다.
+                // resolveAlarm이 해제 시 zone.status를 "normal"로 되돌리므로, 알람이
+                // 실제로 해제된 뒤에는 자동으로 다시 새 알람을 받을 수 있다. ACK만 하고
+                // 아직 해제 안 한 상태는 zone.status가 그대로라 계속 가드가 유지된다
+                // (이미 인지된 알람에 중복 카드가 더 쌓이지 않는 게 의도된 동작).
+                if (zone.status !== "normal") return;
 
                 const status = ALARM_TYPE_TO_STATUS[type] || "warning";
                 const bed = findBedByZone(found.room, zoneId);
@@ -611,6 +632,9 @@ export const useDashboardStore = create(
             },
 
             resetDemoData: () => {
+                // 이전에는 이 키를 안 지워서, 데모 초기화를 눌러도 이벤트 폴링 커서가
+                // 예전 값 그대로 남아 새 이벤트를 못 받는 문제가 있었다.
+                localStorage.removeItem(LAST_EVENT_ID_KEY);
                 set({
                     hospital: buildInitialHospital(),
                     selectedFloorId: "3F",

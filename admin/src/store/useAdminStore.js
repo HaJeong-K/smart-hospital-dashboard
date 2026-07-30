@@ -56,6 +56,16 @@ export const useAdminStore = create(
         (set) => ({
             hospital: buildInitialHospital(),
 
+            // 백엔드(PUT /hospital) 저장의 실제 진행 상태 — "idle" | "syncing" | "synced" | "error".
+            // (지기석, 260730 재검토) 이전에는 SaveHospitalButton/FloorEditor의 저장 버튼이
+            // backendSync.js의 실제 PUT 성공 여부와 무관하게 항상 "저장됨"을 표시했다 —
+            // 백엔드가 죽어 있어도 관리자는 반영된 줄 알고 자리를 뜰 수 있었다. backendSync.js가
+            // 실제 fetch 결과에 따라 이 값을 갱신하고, 버튼들은 이 값을 그대로 보여준다.
+            backendSyncStatus: "idle",
+            markBackendSyncing: () => set({ backendSyncStatus: "syncing" }),
+            markBackendSynced: () => set({ backendSyncStatus: "synced" }),
+            markBackendSyncFailed: () => set({ backendSyncStatus: "error" }),
+
             setHospital: (updater) => {
                 set((s) => ({
                     hospital: typeof updater === "function" ? updater(s.hospital) : { ...s.hospital, ...updater },
@@ -123,6 +133,9 @@ export const useAdminStore = create(
         {
             name: "shcd-admin-v1",
             version: 1,
+            // backendSyncStatus는 그때그때의 통신 결과일 뿐 영속시킬 데이터가 아니다 —
+            // 그대로 두면 새로고침 직후 지난 세션의 "error"/"syncing"이 잠깐 잘못 보일 수 있다.
+            partialize: (s) => ({ hospital: s.hospital }),
         },
     ),
 );

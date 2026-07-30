@@ -8,7 +8,14 @@
 //       가까워지면 안내선 좌표를 계산해준다).
 import { useEffect, useRef, useState } from "react";
 
-import { SVG_WIDTH, SVG_HEIGHT, findAlignmentGuide, findSizeMatchGuide } from "../../utils/alignmentGuides";
+import {
+    SVG_WIDTH,
+    SVG_HEIGHT,
+    findAlignmentGuide,
+    findSizeMatchGuide,
+    oppositeEdgeCoord,
+    clampEdgeCoord,
+} from "../../utils/alignmentGuides";
 
 // 방을 통째로 옮길 때, 다른 방/구조물과 경계(좌우상하)나 중심이 가까워지면 안내선만
 // 표시한다(위치를 강제로 붙이지는 않음) — 같은 크기의 방을 나란히 배치할 때 자연스럽게
@@ -71,12 +78,17 @@ function PolygonLayer({ rooms, structures = [], selectedRoom, setRooms, setSelec
             const n = current.polygon.length;
             const i1 = edgeIndex;
             const i2 = (edgeIndex + 1) % n;
+            // 반대쪽(고정된) 변을 넘어가면 폴리곤이 꼬이므로(자기교차), 그 좌표를
+            // 최소 간격 이상 넘지 못하게 막는다.
+            const axisIdx = axis === "y" ? 1 : 0;
+            const opposite = oppositeEdgeCoord(current.polygon, i1, i2, axisIdx);
+            const wasBelow = opposite === null ? null : current.polygon[i1][axisIdx] < opposite;
             const polygon = current.polygon.map(([x, y], idx) => {
                 if (idx !== i1 && idx !== i2) return [x, y];
                 if (axis === "y") {
-                    return [x, Math.max(0, Math.min(1, y + delta / SVG_HEIGHT))];
+                    return [x, clampEdgeCoord(y + delta / SVG_HEIGHT, opposite, wasBelow)];
                 }
-                return [Math.max(0, Math.min(1, x + delta / SVG_WIDTH)), y];
+                return [clampEdgeCoord(x + delta / SVG_WIDTH, opposite, wasBelow), y];
             });
 
             const targets = [

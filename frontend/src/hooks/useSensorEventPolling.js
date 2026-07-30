@@ -10,25 +10,52 @@
 // 그동안 DB에 쌓인 이벤트 전체를 "새 이벤트"인 것처럼 재생해버렸다(들어갈 때마다
 // 과거 알람이 한꺼번에 다시 뜨는 것처럼 보이던 원인). localStorage에 마지막으로
 // 본 id를 저장해두고 그 값으로 시작하도록 고쳤다.
+// (2차 수정) 위 방식은 반대 방향의 문제가 있었다 — 백엔드 DB가 재구성(삭제 후 재생성)
+// 되면 새 DB의 최대 id가 로컬에 캐시된 값보다 작아져서, since_id=<캐시값> 조회가
+// 계속 빈 배열만 돌려주고 그 워크스테이션은 이후 이벤트를 영원히 못 받는 사고가
+// 있었다. 마운트 시 GET /events/max-id로 "지금 실제 최대 id"를 확인해, 그 값이
+// 캐시된 커서보다 작으면(=DB가 축소/재구성됨) 커서를 리셋한다.
+// 또한 연속 3회 실패 시 store의 connectionStatus를 "disconnected"로 반영해,
+// 백엔드가 죽어도 화면이 계속 "연결됨"으로 보이던 문제도 함께 고쳤다.
 import { useEffect, useRef } from "react";
 
 import { useDashboardStore } from "../store/useDashboardStore";
+import { LAST_EVENT_ID_KEY } from "../constants/storageKeys";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
-const LAST_EVENT_ID_KEY = "shcd-last-event-id";
+const FAIL_THRESHOLD = 3; // 연속 3회(≈3초, intervalMs=1000 기준)까지는 일시적 지연으로 보고 참는다
 
 export default function useSensorEventPolling(intervalMs = 1000) {
     const lastIdRef = useRef(Number(localStorage.getItem(LAST_EVENT_ID_KEY)) || 0);
+    const failCountRef = useRef(0);
 
     useEffect(() => {
         let cancelled = false;
 
+        async function syncCursorWithBackend() {
+            try {
+                const res = await fetch(`${API_URL}/events/max-id`);
+                if (!res.ok) return;
+                const { max_id: maxId } = await res.json();
+                if (typeof maxId === "number" && maxId < lastIdRef.current) {
+                    lastIdRef.current = 0;
+                    localStorage.removeItem(LAST_EVENT_ID_KEY);
+                }
+            } catch {
+                // 확인 실패는 무시 — 평소 poll이 알아서 재시도
+            }
+        }
+
         async function poll() {
             try {
                 const res = await fetch(`${API_URL}/events?since_id=${lastIdRef.current}`);
-                if (!res.ok) return;
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const events = await res.json();
                 if (cancelled || !Array.isArray(events)) return;
+
+                failCountRef.current = 0;
+                useDashboardStore.getState().markBackendReachable();
+
                 const triggerAlarm = useDashboardStore.getState().triggerAlarm;
                 events.forEach((e) => {
                     triggerAlarm(e.floor_id, e.room_id, e.zone_id, e.alarm_type);
@@ -38,11 +65,15 @@ export default function useSensorEventPolling(intervalMs = 1000) {
                     }
                 });
             } catch {
-                // 백엔드 미기동 등 — 조용히 건너뛰고 다음 폴링에서 재시도
+                failCountRef.current += 1;
+                if (failCountRef.current >= FAIL_THRESHOLD) {
+                    useDashboardStore.getState().markBackendUnreachable();
+                }
+                // 개별 실패 자체는 여전히 조용히 넘어간다 — 다음 poll에서 자동 재시도
             }
         }
 
-        poll();
+        syncCursorWithBackend().then(poll);
         const timer = setInterval(poll, intervalMs);
         return () => {
             cancelled = true;

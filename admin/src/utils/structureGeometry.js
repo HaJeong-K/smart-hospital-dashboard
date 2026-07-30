@@ -15,6 +15,14 @@
 export const CANVAS_W = 1000;
 export const CANVAS_H = 700;
 
+// (지기석, 260730 재검토) 캔버스 관련 상수(격자 크기, 드래그로 방을 만들 때의 최소
+// 크기)를 EditorCanvas.jsx에 따로 하드코딩해뒀었다 — CANVAS_W/CANVAS_H를 여러 파일에
+// 흩어두다 겪었던 것과 같은 유형의 문제(260725 피드백)라, 같은 원칙으로 이 파일
+// 하나로 모은다. SNAP_THRESHOLD(정렬 안내선 민감도)는 이미 utils/alignmentGuides.js
+// 하나에 모여 있어 그대로 둔다.
+export const EDITOR_GRID_SIZE = 20; // 캔버스 단위(1000x700 기준) — 격자 표시/스냅 간격
+export const MIN_DRAWN_ROOM_SIZE = 8; // 캔버스 단위 — 실수로 클릭만 해도 방이 생기지 않도록 하는 최소 크기
+
 export function toCanvasPoints(points) {
     return (points || []).map(([x, y]) => [x * CANVAS_W, y * CANVAS_H]);
 }

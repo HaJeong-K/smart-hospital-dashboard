@@ -6,9 +6,10 @@
 //       반영), 그 이후부터 useAdminStore.subscribe로 모든 변경을 감지해 800ms
 //       디바운스 후 PUT /hospital로 전송한다. 대시보드(frontend/)는 같은 엔드포인트를
 //       폴링해 이 구조를 읽어간다(frontend/src/hooks/useHospitalStructurePolling.js).
-// ⚠ 기존 admin/src/dashboardBridge.js(postMessage 기반, 사용되지 않는 죽은 코드)와는
-//    무관하다 — "테스트 알람" postMessage 흐름은 그대로 유지하고, 여기서는 구조
-//    동기화만 담당한다.
+// ⚠ (지기석, 260730 재검토) 예전엔 postMessage 기반 admin/src/dashboardBridge.js가
+//    같은 구조 동기화를 다시 구현해둔 죽은 코드로 함께 있었으나(어디서도 import되지
+//    않음), 혼동을 없애기 위해 삭제했다 — 구조 동기화는 이 파일(백엔드 API)만
+//    담당한다. "테스트 알람" postMessage 흐름(AdminPage.jsx)은 그대로 유지된다.
 import { useAdminStore } from "./store/useAdminStore";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -18,14 +19,21 @@ let pushTimer = null;
 
 async function pushHospitalToBackend() {
     const hospital = useAdminStore.getState().hospital;
+    useAdminStore.getState().markBackendSyncing();
     try {
-        await fetch(`${API_URL}/hospital`, {
+        const res = await fetch(`${API_URL}/hospital`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(hospital),
         });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        useAdminStore.getState().markBackendSynced();
     } catch (err) {
+        // 이전에는 여기서 console.warn만 하고 끝나서, 저장 버튼(SaveHospitalButton/
+        // FloorEditor)이 이 실패를 전혀 몰랐다 — store에 실패를 반영해 버튼이 실제
+        // 상태를 보여주도록 한다.
         console.warn("[backendSync] 병원 구조를 백엔드에 저장하지 못했습니다:", err);
+        useAdminStore.getState().markBackendSyncFailed();
     }
 }
 

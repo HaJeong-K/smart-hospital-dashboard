@@ -10,7 +10,14 @@ import { useEffect, useRef, useState } from "react";
 import StairsIcon from "../room/StairsIcon";
 import ElevatorIcon from "../room/ElevatorIcon";
 import EscalatorIcon from "../room/EscalatorIcon";
-import { SVG_WIDTH, SVG_HEIGHT, findAlignmentGuide, findSizeMatchGuide } from "../../utils/alignmentGuides";
+import {
+    SVG_WIDTH,
+    SVG_HEIGHT,
+    findAlignmentGuide,
+    findSizeMatchGuide,
+    oppositeEdgeCoord,
+    clampEdgeCoord,
+} from "../../utils/alignmentGuides";
 
 const ICONS = { stairs: StairsIcon, elevator: ElevatorIcon, escalator: EscalatorIcon };
 
@@ -62,12 +69,17 @@ function StructureLayer({ structures, rooms = [], selectedStructure, setStructur
             const n = current.polygon.length;
             const i1 = edgeIndex;
             const i2 = (edgeIndex + 1) % n;
+            // 반대쪽(고정된) 변을 넘어가면 폴리곤이 꼬이므로(자기교차), 그 좌표를
+            // 최소 간격 이상 넘지 못하게 막는다(PolygonLayer.jsx와 동일한 가드).
+            const axisIdx = axis === "y" ? 1 : 0;
+            const opposite = oppositeEdgeCoord(current.polygon, i1, i2, axisIdx);
+            const wasBelow = opposite === null ? null : current.polygon[i1][axisIdx] < opposite;
             const polygon = current.polygon.map(([x, y], idx) => {
                 if (idx !== i1 && idx !== i2) return [x, y];
                 if (axis === "y") {
-                    return [x, Math.max(0, Math.min(1, y + delta / SVG_HEIGHT))];
+                    return [x, clampEdgeCoord(y + delta / SVG_HEIGHT, opposite, wasBelow)];
                 }
-                return [Math.max(0, Math.min(1, x + delta / SVG_WIDTH)), y];
+                return [clampEdgeCoord(x + delta / SVG_WIDTH, opposite, wasBelow), y];
             });
 
             const targets = [

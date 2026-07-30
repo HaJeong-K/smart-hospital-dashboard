@@ -2173,6 +2173,25 @@
 
 }
 
+/* SaveHospitalButton의 "저장 중..." 아이콘(Loader2)에 붙이는 범용 회전 클래스 —
+   위 @keyframes spin을 그대로 재사용한다. */
+.spin{
+    animation:spin .9s linear infinite;
+}
+
+/* FloorEditor 헤더에서 backendSync.js의 실제 PUT /hospital 결과를 보여주는 배지. */
+.sync-status{
+    display:flex;
+    align-items:center;
+    gap:4px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+}
+.sync-status--syncing{ color:var(--text-secondary); }
+.sync-status--synced{ color:var(--success); }
+.sync-status--error{ color:var(--danger); }
+
 /* ==========================================================
    MODAL
 ========================================================== */

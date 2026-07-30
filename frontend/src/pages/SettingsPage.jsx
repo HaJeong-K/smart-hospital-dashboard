@@ -67,10 +67,13 @@ const ROLE_OPTIONS = ["관리자", "수간호사", "간호사", "요양보호사
 // "데이터" 탭은 예전에 데모 데이터 초기화 버튼만 있었는데, 실제 병원 납품 시에는 필요
 // 없는 기능이라 제거하고 실제 레이더 센서 게이트웨이와 연동하기 위한 서버 설정 +
 // 구역별 기기 ID 매핑 화면으로 교체했다 (작성자: 지기석, 260718 피드백 반영, T57).
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
 function SettingsPage() {
     const { theme, toggleTheme } = useTheme();
     const connectionStatus = useDashboardStore((s) => s.connectionStatus);
-    const toggleConnection = useDashboardStore((s) => s.toggleConnection);
+    const markBackendReachable = useDashboardStore((s) => s.markBackendReachable);
+    const markBackendUnreachable = useDashboardStore((s) => s.markBackendUnreachable);
     const hospitalName = useDashboardStore((s) => s.hospital.name);
     const floors = useDashboardStore((s) => s.hospital.floors);
 
@@ -99,6 +102,19 @@ function SettingsPage() {
             const filled = sensorIntegration.host.trim() && sensorIntegration.port.trim();
             setTestStatus(filled ? "success" : "fail");
         }, 700);
+    };
+
+    // (지기석, 260730 재검토) connectionStatus는 이제 폴링 훅이 실제 통신 성공/연속
+    // 실패로 갱신하는 진짜 값이라, 여기서 수동으로 뒤집을 수 있게 두면 다음 폴링
+    // 성공 시 바로 덮어써져 혼란만 준다 — 즉시 재확인 버튼으로 바꿨다.
+    const handleRecheckConnection = async () => {
+        try {
+            const res = await fetch(`${API_URL}/health`);
+            if (res.ok) markBackendReachable();
+            else markBackendUnreachable();
+        } catch {
+            markBackendUnreachable();
+        }
     };
 
     const handleAddUser = () => {
@@ -141,19 +157,19 @@ function SettingsPage() {
                     </div>
 
                     <div className="panel-section">
-                        <h3>연동 / 시뮬레이션</h3>
+                        <h3>연동</h3>
                         <div className="toggle-row">
                             <div>
                                 <div className="toggle-row__label">
                                     {connectionStatus === "connected" ? <Wifi size={15} /> : <WifiOff size={15} />}
-                                    {" "}서버 연결 상태
+                                    {" "}서버 연결 상태 — {connectionStatus === "connected" ? "연결됨" : "연결 끊김"}
                                 </div>
                                 <div className="toggle-row__desc">
-                                    실제 백엔드(FastAPI) 연동 전까지 연결 상태를 수동으로 시뮬레이션합니다.
+                                    백엔드(FastAPI) 폴링 성공/연속 실패를 그대로 반영하는 실제 상태입니다.
                                 </div>
                             </div>
-                            <button className={`switch ${connectionStatus === "connected" ? "on" : ""}`} onClick={toggleConnection}>
-                                <span className="switch__knob" />
+                            <button className="toolbar-btn" onClick={handleRecheckConnection}>
+                                <Wifi size={14} /> 지금 재확인
                             </button>
                         </div>
                     </div>

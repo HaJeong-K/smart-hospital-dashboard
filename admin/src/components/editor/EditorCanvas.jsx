@@ -23,9 +23,12 @@ import DoorLayer from "./DoorLayer";
 import StructureLayer from "./StructureLayer";
 import GroupResizeHandles from "./GroupResizeHandles";
 import { createDrawnRoom, ROOM_TYPES } from "../../data/floorsData";
-import { CANVAS_W, CANVAS_H } from "../../utils/structureGeometry";
+import { CANVAS_W, CANVAS_H, EDITOR_GRID_SIZE, MIN_DRAWN_ROOM_SIZE } from "../../utils/structureGeometry";
 
-const GRID = 20;
+// (지기석, 260730 재검토) GRID/MIN_RECT_SIZE는 utils/structureGeometry.js로 옮겼다
+// (CANVAS_W/CANVAS_H와 같은 이유 — 캔버스 관련 상수를 한 곳에 모아둠). 이 파일
+// 안에서는 짧은 이름을 그대로 쓰기 위해 별칭만 둔다.
+const GRID = EDITOR_GRID_SIZE;
 
 // 드래그 중 미리보기 색상 — 어떤 유형을 그리고 있는지는 툴바의 활성 버튼으로 이미
 // 보이므로, 미리보기는 하나의 색으로 충분하다(작성자: 지기석, 260726 피드백 반영으로 벽/문/계단/
@@ -83,7 +86,7 @@ function EditorCanvas(
     // 그대로 방(선택된 구역 유형)을 생성한다.
     const rectStartRef = useRef(null);
     const [rectPreview, setRectPreview] = useState(null);
-    const MIN_RECT_SIZE = 8; // 캔버스 단위(1000x700 기준) — 실수로 클릭만 해도 방이 생기지 않도록
+    const MIN_RECT_SIZE = MIN_DRAWN_ROOM_SIZE;
 
     // 그리던 중간에 다른 유형으로 바꾸면(완료/취소하지 않고) 이전 미리보기가 새 유형
     // 화면 위에 유령처럼 계속 남아있던 문제 — drawMode가 바뀐 걸 감지해서 렌더 중에
@@ -465,12 +468,17 @@ function EditorCanvas(
                         {grid && <g>{gridLines}</g>}
 
                         {/* FLOOR IMAGE */}
+                        {/* (지기석, 260730 재검토) preserveAspectRatio="none"은 캔버스
+                            비율(CANVAS_W:CANVAS_H, 10:7)에 안 맞는 실제 도면 스캔본을
+                            강제로 늘려서 방 위치가 실제와 어긋나 보이게 만들었다.
+                            "xMidYMid meet"으로 바꿔 이미지 원본 비율을 유지한 채
+                            캔버스 안에 맞춰 넣는다(잘리지 않고 여백이 생기는 방식). */}
                         {background && (
                             <image
                                 href={background}
                                 width={CANVAS_W}
                                 height={CANVAS_H}
-                                preserveAspectRatio="none"
+                                preserveAspectRatio="xMidYMid meet"
                             />
                         )}
 

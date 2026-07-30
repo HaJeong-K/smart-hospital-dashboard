@@ -9,7 +9,7 @@
 //       브라우저 내장 URL.createObjectURL(업로드한 이미지 파일을 미리보기 가능한 임시
 //       URL로 변환). 이 앱은 별도 라우터 없이 화면이 2개뿐이라, Floor Editor로 이동은
 //       상위(App.jsx)에서 내려주는 onOpenEditor(floorId) 콜백으로 처리한다.
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import {
     Plus,
@@ -22,9 +22,11 @@ import {
     Image,
     ImageOff,
     ChevronRight,
+    Loader2,
 } from "lucide-react";
 
 import { useAdminStore } from "../../store/useAdminStore";
+import { uploadImageToBackend } from "../../utils/uploadImage";
 
 function FloorManager({
 
@@ -44,6 +46,7 @@ function FloorManager({
     const addFloorToStore = useAdminStore((s) => s.addFloor);
 
     const fileRefs = useRef({});
+    const [uploadingFloorId, setUploadingFloorId] = useState(null);
 
     const addFloor = () => {
         const id = addFloorToStore();
@@ -84,33 +87,51 @@ function FloorManager({
 
     };
 
-    const uploadFloor = (id, file) => {
+    // (지기석, 260730 재검토) URL.createObjectURL(file)로 만든 blob: URL은 이 탭의
+    // 세션에서만 유효해서, 새로고침하면 admin 자기 화면도 깨지고 다른 origin인
+    // 대시보드(frontend/)에서는 애초에 열리지 않았다 — 실제로 백엔드에 업로드하고
+    // 그 응답 URL을 저장하도록 바꿔, 어느 화면에서 열어도 동일하게 보이게 한다.
+    const uploadFloor = async (id, file) => {
 
         if (!file) return;
 
-        const src = URL.createObjectURL(file);
+        setUploadingFloorId(id);
 
-        setHospital(prev => ({
+        try {
 
-            ...prev,
+            const src = await uploadImageToBackend(file);
 
-            floors: prev.floors.map(floor =>
+            setHospital(prev => ({
 
-                floor.id === id
+                ...prev,
 
-                    ? {
+                floors: prev.floors.map(floor =>
 
-                        ...floor,
+                    floor.id === id
 
-                        floorMap: { ...(floor.floorMap || { type: "image", width: 1000, height: 700 }), src },
+                        ? {
 
-                    }
+                            ...floor,
 
-                    : floor
+                            floorMap: { ...(floor.floorMap || { type: "image", width: 1000, height: 700 }), src },
 
-            ),
+                        }
 
-        }));
+                        : floor
+
+                ),
+
+            }));
+
+        } catch (err) {
+
+            alert(`평면도 업로드에 실패했습니다: ${err.message}`);
+
+        } finally {
+
+            setUploadingFloorId(null);
+
+        }
 
     };
 
@@ -308,12 +329,15 @@ function FloorManager({
 
                                     <button
                                         className="toolbar-btn"
+                                        disabled={uploadingFloorId === floor.id}
                                         onClick={() =>
                                             fileRefs.current[floor.id]?.click()
                                         }
                                     >
-                                        <Upload size={16} />
-                                        평면도
+                                        {uploadingFloorId === floor.id
+                                            ? <Loader2 size={16} className="spin" />
+                                            : <Upload size={16} />}
+                                        {uploadingFloorId === floor.id ? "업로드 중..." : "평면도"}
                                     </button>
 
                                     <button
