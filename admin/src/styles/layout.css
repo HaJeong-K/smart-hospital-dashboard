@@ -4827,3 +4827,101 @@ button,
         grid-template-columns:1fr;
     }
 }
+
+/* (작성자: 김하정, 260731 반영) 관리자 앱 "층/호실 구조 관리" 탭 안에서 여러
+   panel-section이 구분 없이 쭉 이어져 보이던 것을, 첫 섹션(기본 정보) 위에 소제목을
+   달아 "지금 이 탭 안에서 어느 구획을 보고 있는지"를 더 분명히 구분했다. */
+.admin-section-heading{
+    margin:4px 0 12px;
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:.02em;
+    text-transform:uppercase;
+    color:var(--text-secondary);
+}
+
+/* (작성자: 김하정, 260731 반영) 상단 층/병상/건물 요약을 처음엔 일반 배지(chip)로
+   넣었는데, 바로 아래 탭 버튼과 구분 없이 붙어 보인다는 피드백에 따라 카드 형태의
+   통계 스트립으로 바꾸고 아래쪽에 여백을 넉넉히 줬다. 처음엔 가로 폭 전체를 채우는
+   flex 레이아웃(flex:1)이라 항목이 억지로 넓게 벌어져 보였는데, 내용물 크기만큼만
+   차지하도록(display:inline-flex) 다시 조정했다(피드백 반영). */
+.admin-stats-strip{
+    display:inline-flex;
+    align-items:stretch;
+    gap:0;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:12px 18px;
+    margin-bottom:24px;
+    box-shadow:var(--shadow-sm);
+}
+
+.admin-stat{
+    display:flex;
+    align-items:center;
+    gap:9px;
+    padding:0 18px;
+}
+
+.admin-stat + .admin-stat{
+    border-left:1px solid var(--border);
+}
+
+.admin-stat:first-child{
+    padding-left:2px;
+}
+
+.admin-stat__icon{
+    width:34px;
+    height:34px;
+    flex-shrink:0;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:var(--primary-soft);
+    color:var(--primary);
+}
+
+/* (작성자: 김하정, 260731 반영) 숫자와 단위(예: "3"/"층")가 위아래로 분리돼 보인다는
+   지적에 따라, 한 줄에 나란히 보이도록 baseline 정렬한 flex 컨테이너로 감쌌다. */
+.admin-stat__text{
+    display:flex;
+    align-items:baseline;
+    gap:6px;
+}
+
+.admin-stat__value{
+    font-size:20px;
+    font-weight:800;
+    line-height:1.2;
+    color:var(--text);
+}
+
+.admin-stat__label{
+    font-size:13px;
+    color:var(--text-secondary);
+}
+
+.admin-tabs{
+    margin-top:2px;
+}
+
+@media (max-width: 640px){
+    .admin-stats-strip{
+        display:flex;
+        width:100%;
+        flex-direction:column;
+        gap:12px;
+        padding:14px;
+    }
+    .admin-stat + .admin-stat{
+        border-left:none;
+        border-top:1px solid var(--border);
+        padding-top:12px;
+    }
+    .admin-stat{
+        padding:0;
+    }
+}

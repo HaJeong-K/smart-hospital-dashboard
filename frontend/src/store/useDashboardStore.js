@@ -1,5 +1,11 @@
 // (작성자: 김하정 · 지기석 공동) 260713 최초 작성, 이후 매 피드백마다 지속 확장
-// (가장 최근: 260730 관리자 앱(admin/)에서 편집한 층/호실 구조를 postMessage로
+// (가장 최근: 260731 관리자 앱의 "테스트 알람"이 postMessage 대신 실제 backend로
+// 직접 전송하는 방식으로 통합되며, 그 postMessage 요청을 받아 호출하던
+// triggerRandomAlarm 액션이 더 이상 쓰이지 않아 제거함 — 작성자: 김하정. 이전:
+// 260731 "설정 > 데이터"(레이더 센서 연동 설정/구역별 기기 매핑)를 관리자
+// 앱으로 통째로 이관하며 sensorIntegration 상태와 updateSensorIntegration/
+// updateZoneDeviceId 액션 제거 — 이제 admin/src/store/useAdminStore.js가 관리한다
+// (작성자: 김하정). 이전: 260730 관리자 앱(admin/)에서 편집한 층/호실 구조를 postMessage로
 // 받아 반영하는 receiveHospitalStructureSync/mergeHospitalFromAdmin 추가 — 작성자:
 // 김하정. 이전: 260730 관리자 앱 완전 분리에 따라 setHospital/addFloor/removeFloor/
 // saveFloorRooms/addZoneToRoom 제거 — 이제 admin/src/store/useAdminStore.js가
@@ -21,9 +27,10 @@
 //     (자세한 저장 위치는 data/floorsData.js 관련 질문 답변 및 개발환경 문서 참고).
 // 담당 구분(기능을 반으로 나눠 작업):
 //   - 김하정 담당: 알람 발생/해제(triggerAlarm/resolveAlarm/resolveAllForRoom/ackAlarm),
-//     이벤트 이력(eventLog), 공석 침대 알람 재라벨링(relabelAlarmsForVacatedZone),
-//     테스트 알람 시뮬레이터(triggerRandomAlarm) — 전부 "실시간으로 무슨 일이
-//     일어나고 있는가"를 다루는 로직이다.
+//     이벤트 이력(eventLog), 공석 침대 알람 재라벨링(relabelAlarmsForVacatedZone) —
+//     전부 "실시간으로 무슨 일이 일어나고 있는가"를 다루는 로직이다. (테스트 알람은
+//     이제 관리자 앱이 backend로 직접 보내므로, 이 store에는 실제 센서/모뎀과 같은
+//     경로인 triggerAlarm만 있으면 된다 — 260731.)
 //   - 지기석 담당: 병실 구조 변경(removeZoneFromRoom/toggleRoomHighRisk),
 //     환자 배정/이동(updateBedPatient/movePatient), 사용자·알림·센서 연동 설정,
 //     localStorage 마이그레이션(persist의 migrate) — 전부 "구조를 어떻게 설정/
@@ -296,17 +303,6 @@ export const useDashboardStore = create(
             users: buildInitialUsers(), // 사용자 및 권한 관리 (mock)
             notificationSettings: { popup: true, sound: true }, // 알림 팝업/소리 on-off
 
-            // 실제 60GHz mmWave 레이더 센서 서버와 연동하기 위한 연결 설정 (설정 > 데이터 탭).
-            // 아직 실제 하드웨어에는 연결하지 않지만(버추얼 인터페이스 단계), 병원 IT 담당자가
-            // 미리 서버 주소/프로토콜/인증키를 입력해두고 실제 장비 설치 시 바로 사용할 수 있도록 함.
-            sensorIntegration: {
-                protocol: "mqtt", // mqtt | websocket | rest
-                host: "",
-                port: "",
-                apiKey: "",
-                autoReconnect: true,
-            },
-
             setSelectedFloorId: (floorId) => set({ selectedFloorId: floorId }),
             setSecondaryFloorId: (floorId) => set({ secondaryFloorId: floorId }),
 
@@ -494,31 +490,6 @@ export const useDashboardStore = create(
                 });
             },
 
-            // Mock 이벤트 시뮬레이터 (F9) — 병실뿐 아니라 화장실/복도/공용공간/대기실 등
-            // 모든 구역(zone)을 대상으로 무작위 발생시킨다 (센서 커버리지 확장 반영)
-            // type: 'fall' | 'breath' | 'inactivity' | 'sensor'
-            triggerRandomAlarm: (type) => {
-                const hospital = get().hospital;
-                const candidates = [];
-                for (const floor of hospital.floors) {
-                    for (const room of floor.rooms) {
-                        // "센서 없음"으로 지정한 방(센서 0개)에는 애초에 센서가 없다는
-                        // 뜻이므로 테스트 알람 대상에서도 제외한다 (작성자: 김하정 · 지기석, 260725 피드백 반영).
-                        if (room.status.room === "unmonitored") continue;
-                        for (const zone of room.zones) {
-                            if (zone.status !== "normal") continue;
-                            // 공석 침대도 후보에서 제외하지 않는다 — triggerAlarm이 공석에서는
-                            // 자동으로 "이상탐지"로 표시해주므로, 테스트 버튼으로도 그 동작을
-                            // 그대로 확인할 수 있어야 한다 (작성자: 김하정 · 지기석, 260726 피드백 반영).
-                            candidates.push({ floorId: floor.id, roomId: room.id, zoneId: zone.id });
-                        }
-                    }
-                }
-                if (candidates.length === 0) return;
-                const pick = candidates[Math.floor(Math.random() * candidates.length)];
-                get().triggerAlarm(pick.floorId, pick.roomId, pick.zoneId, type);
-            },
-
             // resolution: 'confirmed'(정상 해제) | 'false_alarm'(오탐) — 2단계로 단순화됨.
             // "센서 이상 확인"은 더 이상 별도의 처리 액션이 아니지만, 오탐은 실제로 레이더
             // 센서 자체의 오작동/오검지일 가능성이 높으므로, 오탐으로 처리될 때마다 해당
@@ -612,25 +583,6 @@ export const useDashboardStore = create(
                 set((s) => ({ notificationSettings: { ...s.notificationSettings, ...patch } }));
             },
 
-            // ---- 레이더 센서 연동 설정 (설정 > 데이터) ----
-            updateSensorIntegration: (patch) => {
-                set((s) => ({ sensorIntegration: { ...s.sensorIntegration, ...patch } }));
-            },
-
-            // 구역(zone)을 실제 물리 센서 장비의 고유 ID(시리얼/MAC 등)와 매핑한다.
-            // deviceId가 비어 있으면 "미연동", 채워져 있으면 "연동됨"으로 표시된다.
-            updateZoneDeviceId: (floorId, roomId, zoneId, deviceId) => {
-                set((s) => {
-                    const hospital = cloneHospital(s.hospital);
-                    const found = findRoom(hospital, floorId, roomId);
-                    if (!found) return {};
-                    const zone = found.room.zones.find((z) => z.id === zoneId);
-                    if (!zone) return {};
-                    zone.deviceId = deviceId;
-                    return { hospital };
-                });
-            },
-
             resetDemoData: () => {
                 // 이전에는 이 키를 안 지워서, 데모 초기화를 눌러도 이벤트 폴링 커서가
                 // 예전 값 그대로 남아 새 이벤트를 못 받는 문제가 있었다.
@@ -644,7 +596,6 @@ export const useDashboardStore = create(
                     eventLog: [],
                     users: buildInitialUsers(),
                     notificationSettings: { popup: true, sound: true },
-                    sensorIntegration: { protocol: "mqtt", host: "", port: "", apiKey: "", autoReconnect: true },
                 });
             },
         }),
@@ -718,7 +669,6 @@ export const useDashboardStore = create(
                 eventLog: s.eventLog,
                 users: s.users,
                 notificationSettings: s.notificationSettings,
-                sensorIntegration: s.sensorIntegration,
             }),
         },
     ),

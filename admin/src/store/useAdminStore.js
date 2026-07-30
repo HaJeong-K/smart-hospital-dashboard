@@ -1,4 +1,7 @@
 // (작성자: 지기석) 260730 신규 작성 — 관리자 앱을 완전히 별도 서버로 분리하며 새로 작성
+// (작성자: 김하정, 260731 반영) frontend "설정 > 데이터" 탭(레이더 센서 서버 연동
+// 설정 + 구역별 기기 ID 매핑)을 통째로 이관 — sensorIntegration 상태와
+// updateSensorIntegration/updateZoneDeviceId 액션 추가.
 // 기능: 관리자 앱(admin/) 전용 전역 상태 저장소. 메인 대시보드(frontend/)와 origin이
 //       달라 브라우저가 localStorage를 공유하지 않으므로, 이 앱은 자기 자신의
 //       localStorage 키("shcd-admin-v1")에 독립적으로 저장한다 — 지금은 메인
@@ -51,10 +54,25 @@ function buildInitialHospital() {
     };
 }
 
+// (작성자: 김하정, 260731 신규 작성) 실제 60GHz mmWave 레이더 센서 서버와 연동하기
+// 위한 연결 설정 초기값 — 원래 frontend/src/store/useDashboardStore.js의 "설정 > 데이터"
+// 탭이 갖고 있던 값인데, 실제 병원 운영진이 아니라 설치·구성 담당자만 쓰는 설정이라
+// 관리자 앱으로 통째로 이관했다.
+function buildInitialSensorIntegration() {
+    return {
+        protocol: "mqtt", // mqtt | websocket | rest
+        host: "",
+        port: "",
+        apiKey: "",
+        autoReconnect: true,
+    };
+}
+
 export const useAdminStore = create(
     persist(
         (set) => ({
             hospital: buildInitialHospital(),
+            sensorIntegration: buildInitialSensorIntegration(),
 
             // 백엔드(PUT /hospital) 저장의 실제 진행 상태 — "idle" | "syncing" | "synced" | "error".
             // (지기석, 260730 재검토) 이전에는 SaveHospitalButton/FloorEditor의 저장 버튼이
@@ -129,13 +147,45 @@ export const useAdminStore = create(
                     },
                 }));
             },
+
+            // ---- 레이더 센서 연동 설정 (데이터 탭) ----
+            // (작성자: 김하정, 260731 신규 작성 — frontend "설정 > 데이터"에서 이관)
+            updateSensorIntegration: (patch) => {
+                set((s) => ({ sensorIntegration: { ...s.sensorIntegration, ...patch } }));
+            },
+
+            // 구역(zone)을 실제 물리 센서 장비의 고유 ID(시리얼/MAC 등)와 매핑한다.
+            // deviceId가 비어 있으면 "미연동", 채워져 있으면 "연동됨"으로 표시된다.
+            // (작성자: 김하정, 260731 신규 작성 — frontend "설정 > 데이터"에서 이관)
+            updateZoneDeviceId: (floorId, roomId, zoneId, deviceId) => {
+                set((s) => ({
+                    hospital: {
+                        ...s.hospital,
+                        floors: s.hospital.floors.map((floor) => {
+                            if (floor.id !== floorId) return floor;
+                            return {
+                                ...floor,
+                                rooms: floor.rooms.map((room) => {
+                                    if (room.id !== roomId) return room;
+                                    return {
+                                        ...room,
+                                        zones: (room.zones || []).map((zone) =>
+                                            zone.id === zoneId ? { ...zone, deviceId } : zone,
+                                        ),
+                                    };
+                                }),
+                            };
+                        }),
+                    },
+                }));
+            },
         }),
         {
             name: "shcd-admin-v1",
             version: 1,
             // backendSyncStatus는 그때그때의 통신 결과일 뿐 영속시킬 데이터가 아니다 —
             // 그대로 두면 새로고침 직후 지난 세션의 "error"/"syncing"이 잠깐 잘못 보일 수 있다.
-            partialize: (s) => ({ hospital: s.hospital }),
+            partialize: (s) => ({ hospital: s.hospital, sensorIntegration: s.sensorIntegration }),
         },
     ),
 );

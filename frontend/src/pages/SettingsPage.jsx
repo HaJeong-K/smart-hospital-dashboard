@@ -1,16 +1,21 @@
 // (작성자: 지기석) 260713 최초 작성, 260726 병원/층 관리 탭 + 테스트 알람 기능을
 // 관리자 페이지로 이관
-// 기능: 사이드바 "설정" 메뉴("/settings")의 화면 — 화면 테마, 서버 연결 시뮬레이션,
-//       사용자 및 권한(mock), 알림(팝업/소리), 실제 레이더 센서 서버 연동 설정을
-//       탭으로 묶어 관리한다.
-// 출력: 탭 4개 — 일반(다크모드/서버연결/시스템 상태), 사용자 및 권한(담당자 목록
-//       추가/수정/삭제), 알림(팝업·소리 on/off), 데이터(레이더 센서 게이트웨이 서버
-//       주소/프로토콜 설정 + 구역별 기기 ID 매핑 표).
+// (작성자: 김하정, 260731 반영) "지금 재확인" 버튼 클릭 후 응답이 올 때까지 아무
+// 표시가 없어 눌렸는지 알기 어렵다는 지적에 따라, 확인 중에는 버튼 문구를 "확인
+// 중..."으로 바꾸고 그 버튼을 비활성화하며, 아래에 "확인 중입니다..." 문구를 보여준다.
+// (작성자: 김하정, 260731 반영) "데이터" 탭(레이더 센서 서버 연동 설정 + 구역별 기기
+// ID 매핑)을 통째로 관리자 앱(admin/src/pages/AdminPage.jsx)으로 이관하고 이 화면에서는
+// 제거했다 — 실제 병원 운영진이 아니라 설치·구성 담당자만 쓰는 설정이라, 같은 성격의
+// 다른 기능(층/호실 구조 관리 등)과 마찬가지로 관리자 전용 화면에 두는 게 맞다는 판단.
+// 기능: 사이드바 "설정" 메뉴("/settings")의 화면 — 화면 테마, 서버 연결 상태,
+//       사용자 및 권한(mock), 알림(팝업/소리)을 탭으로 묶어 관리한다.
+// 출력: 탭 3개 — 일반(다크모드/서버연결/시스템 상태), 사용자 및 권한(담당자 목록
+//       추가/수정/삭제), 알림(팝업·소리 on/off).
 // 사용 함수/컴포넌트/라이브러리:
-//   - react의 useState: 현재 탭, 사용자 입력 폼, 연결 테스트 상태.
+//   - react의 useState: 현재 탭, 사용자 입력 폼, 연결 재확인 진행 상태.
 //   - hooks/useTheme.js: 다크/라이트 테마 값 읽기·전환.
-//   - store/useDashboardStore.js: connectionStatus/users/notificationSettings/
-//     sensorIntegration 구독 및 해당 액션들.
+//   - store/useDashboardStore.js: connectionStatus/users/notificationSettings
+//     구독 및 해당 액션들.
 //   - components/dashboard/SystemStatus.jsx: FastAPI/Radar/Database/Security
 //     상태 카드(일반 탭 하단).
 import { useState } from "react";
@@ -20,14 +25,10 @@ import {
     SlidersHorizontal,
     Users as UsersIcon,
     Bell,
-    Database,
     UserPlus,
     Trash2,
     Volume2,
     VolumeX,
-    Radar,
-    PlugZap,
-    CheckCircle2,
 } from "lucide-react";
 
 import useTheme from "../hooks/useTheme";
@@ -53,20 +54,17 @@ const TABS = [
     { key: "general", label: "일반", icon: SlidersHorizontal },
     { key: "users", label: "사용자 및 권한", icon: UsersIcon },
     { key: "notifications", label: "알림", icon: Bell },
-    { key: "data", label: "데이터", icon: Database },
 ];
 
 const ROLE_OPTIONS = ["관리자", "수간호사", "간호사", "요양보호사"];
 
-// 설정 화면 — 테마/연동 시뮬레이션, 사용자 및 권한 관리, 알림(소리/팝업) 설정,
-// 레이더 센서 서버 연동을 탭으로 묶어 관리한다.
-// 병원·층/병동 관리와 테스트 알람 발생 기능은 실제 병원 운영진이 일상적으로 쓰는 기능이
-// 아니라 개발/설치 단계에서만 필요한 관리자 전용 기능이라, 별도 관리자 페이지(/admin)로
-// 옮겼다 (작성자: 지기석, 260726 피드백 반영 6번 — "완전 별도 서버"까지는 아니더라도 최소한 화면/경로는
-// 분리해달라는 요청).
-// "데이터" 탭은 예전에 데모 데이터 초기화 버튼만 있었는데, 실제 병원 납품 시에는 필요
-// 없는 기능이라 제거하고 실제 레이더 센서 게이트웨이와 연동하기 위한 서버 설정 +
-// 구역별 기기 ID 매핑 화면으로 교체했다 (작성자: 지기석, 260718 피드백 반영, T57).
+// 설정 화면 — 테마/연동 상태, 사용자 및 권한 관리, 알림(소리/팝업) 설정을 탭으로 묶어
+// 관리한다.
+// 병원·층/병동 관리, 테스트 알람 발생, 레이더 센서 서버 연동은 전부 실제 병원 운영진이
+// 일상적으로 쓰는 기능이 아니라 개발/설치 단계에서만 필요한 관리자 전용 기능이라, 별도
+// 관리자 페이지(admin/)로 옮겼다 (작성자: 지기석, 260726 피드백 반영 6번 — "완전 별도
+// 서버"까지는 아니더라도 최소한 화면/경로는 분리해달라는 요청. 작성자: 김하정, 260731
+// 반영 — 데이터 탭도 같은 이유로 이관).
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 function SettingsPage() {
@@ -75,11 +73,6 @@ function SettingsPage() {
     const markBackendReachable = useDashboardStore((s) => s.markBackendReachable);
     const markBackendUnreachable = useDashboardStore((s) => s.markBackendUnreachable);
     const hospitalName = useDashboardStore((s) => s.hospital.name);
-    const floors = useDashboardStore((s) => s.hospital.floors);
-
-    const sensorIntegration = useDashboardStore((s) => s.sensorIntegration);
-    const updateSensorIntegration = useDashboardStore((s) => s.updateSensorIntegration);
-    const updateZoneDeviceId = useDashboardStore((s) => s.updateZoneDeviceId);
 
     const users = useDashboardStore((s) => s.users);
     const addUser = useDashboardStore((s) => s.addUser);
@@ -91,29 +84,24 @@ function SettingsPage() {
 
     const [tab, setTab] = useState("general");
     const [newUser, setNewUser] = useState({ name: "", role: "간호사", email: "" });
-    const [testStatus, setTestStatus] = useState(null); // null | "testing" | "success" | "fail"
-
-    // 아직 실제 레이더 서버에 연결하지는 않으므로(버추얼 인터페이스 단계), 입력값이
-    // 채워져 있는지만 확인하는 수준의 연결 테스트다. 실제 하드웨어 연동 시 이 함수를
-    // 실제 핸드셰이크 요청으로 교체하면 된다.
-    const handleTestConnection = () => {
-        setTestStatus("testing");
-        setTimeout(() => {
-            const filled = sensorIntegration.host.trim() && sensorIntegration.port.trim();
-            setTestStatus(filled ? "success" : "fail");
-        }, 700);
-    };
+    // (작성자: 김하정, 260731 반영) "지금 재확인" 버튼을 눌러도 fetch가 끝날 때까지
+    // 아무 표시가 없어 버튼을 눌렀는지조차 알기 어려웠다 — 진행 중임을 바로 알 수 있도록
+    // 버튼 아래에 "확인 중입니다" 문구를 잠깐 보여준다.
+    const [rechecking, setRechecking] = useState(false);
 
     // (지기석, 260730 재검토) connectionStatus는 이제 폴링 훅이 실제 통신 성공/연속
     // 실패로 갱신하는 진짜 값이라, 여기서 수동으로 뒤집을 수 있게 두면 다음 폴링
     // 성공 시 바로 덮어써져 혼란만 준다 — 즉시 재확인 버튼으로 바꿨다.
     const handleRecheckConnection = async () => {
+        setRechecking(true);
         try {
             const res = await fetch(`${API_URL}/health`);
             if (res.ok) markBackendReachable();
             else markBackendUnreachable();
         } catch {
             markBackendUnreachable();
+        } finally {
+            setRechecking(false);
         }
     };
 
@@ -167,9 +155,12 @@ function SettingsPage() {
                                 <div className="toggle-row__desc">
                                     백엔드(FastAPI) 폴링 성공/연속 실패를 그대로 반영하는 실제 상태입니다.
                                 </div>
+                                {/* (작성자: 김하정, 260731 반영) 클릭 후 응답이 올 때까지 아무 표시가
+                                    없어 버튼이 눌렸는지 알기 어렵다는 지적에 따라 진행 중 문구 추가. */}
+                                {rechecking && <div className="toggle-row__desc recheck-progress">확인 중입니다...</div>}
                             </div>
-                            <button className="toolbar-btn" onClick={handleRecheckConnection}>
-                                <Wifi size={14} /> 지금 재확인
+                            <button className="toolbar-btn" onClick={handleRecheckConnection} disabled={rechecking}>
+                                <Wifi size={14} /> {rechecking ? "확인 중..." : "지금 재확인"}
                             </button>
                         </div>
                     </div>
@@ -259,126 +250,6 @@ function SettingsPage() {
                         onToggle={() => updateNotificationSettings({ sound: !notificationSettings.sound })}
                     />
                 </div>
-            )}
-
-            {tab === "data" && (
-                <>
-                    <div className="panel-section">
-                        <h3><Radar size={16} /> 레이더 센서 서버 연동</h3>
-                        <p className="settings-tab-desc">
-                            실제 60GHz mmWave 레이더 센서 게이트웨이 서버 정보를 입력해두면, 장비 설치 후
-                            바로 실시간 데이터 수신으로 전환할 수 있습니다.
-                        </p>
-
-                        <div className="sensor-integration-form">
-                            <label>
-                                <span>통신 방식</span>
-                                <select
-                                    value={sensorIntegration.protocol}
-                                    onChange={(e) => updateSensorIntegration({ protocol: e.target.value })}
-                                >
-                                    <option value="mqtt">MQTT</option>
-                                    <option value="websocket">WebSocket</option>
-                                    <option value="rest">REST (폴링)</option>
-                                </select>
-                            </label>
-
-                            <label>
-                                <span>서버 주소</span>
-                                <input
-                                    placeholder="예: radar-gateway.hospital.local"
-                                    value={sensorIntegration.host}
-                                    onChange={(e) => updateSensorIntegration({ host: e.target.value })}
-                                />
-                            </label>
-
-                            <label>
-                                <span>포트</span>
-                                <input
-                                    placeholder="예: 8883"
-                                    value={sensorIntegration.port}
-                                    onChange={(e) => updateSensorIntegration({ port: e.target.value })}
-                                />
-                            </label>
-
-                            <label>
-                                <span>API 키 / 토큰</span>
-                                <input
-                                    placeholder="게이트웨이 인증 키 (선택)"
-                                    value={sensorIntegration.apiKey}
-                                    onChange={(e) => updateSensorIntegration({ apiKey: e.target.value })}
-                                />
-                            </label>
-                        </div>
-
-                        <ToggleRow
-                            label="연결 끊김 시 자동 재연결"
-                            desc="네트워크가 일시적으로 끊겼다가 복구되면 자동으로 재연결을 시도합니다."
-                            on={sensorIntegration.autoReconnect}
-                            onToggle={() => updateSensorIntegration({ autoReconnect: !sensorIntegration.autoReconnect })}
-                        />
-
-                        <div className="patient-actions" style={{ marginTop: 6, alignItems: "center" }}>
-                            <button className="toolbar-btn primary" onClick={handleTestConnection} disabled={testStatus === "testing"}>
-                                <PlugZap size={14} /> {testStatus === "testing" ? "연결 확인 중..." : "연결 테스트"}
-                            </button>
-                            {testStatus === "success" && (
-                                <span className="badge-tag success"><CheckCircle2 size={12} /> 설정값 확인됨</span>
-                            )}
-                            {testStatus === "fail" && (
-                                <span className="badge-tag danger"><WifiOff size={12} /> 서버 주소/포트를 입력하세요</span>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="panel-section">
-                        <h3>구역별 센서 기기 매핑</h3>
-                        <p className="settings-tab-desc">
-                            각 구역(병상/화장실/공용공간 등)을 실제 센서 장비의 고유 ID(시리얼 번호 등)와
-                            연결합니다. 기기 ID를 입력하면 "연동됨"으로 표시됩니다.
-                        </p>
-
-                        <div className="table-wrap">
-                            <table className="data-table">
-                                <thead>
-                                    <tr>
-                                        <th>위치</th>
-                                        <th>구역</th>
-                                        <th>기기 ID</th>
-                                        <th>상태</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {floors.flatMap((floor) =>
-                                        floor.rooms.flatMap((room) =>
-                                            (room.zones || []).map((zone) => (
-                                                <tr key={zone.id}>
-                                                    <td>{floor.name} {room.roomNo}</td>
-                                                    <td>{zone.label}</td>
-                                                    <td>
-                                                        <input
-                                                            className="device-id-input"
-                                                            placeholder="예: RS-2400-001"
-                                                            value={zone.deviceId || ""}
-                                                            onChange={(e) => updateZoneDeviceId(floor.id, room.id, zone.id, e.target.value)}
-                                                        />
-                                                    </td>
-                                                    <td>
-                                                        {zone.deviceId ? (
-                                                            <span className="badge-tag success">연동됨</span>
-                                                        ) : (
-                                                            <span className="badge-tag neutral">미연동</span>
-                                                        )}
-                                                    </td>
-                                                </tr>
-                                            )),
-                                        ),
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </>
             )}
         </div>
     );
