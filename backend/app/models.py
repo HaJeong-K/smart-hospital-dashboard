@@ -1,3 +1,10 @@
+# (작성자: 배창현) 260730 최초 작성
+# 기능: SQLAlchemy ORM 모델(=DB 테이블) 정의 — 병원 구조 스냅샷(HospitalStructure)과
+#       센서 이벤트(SensorEvent) 두 테이블을 다룬다. 필드별 자세한 의미는 각
+#       클래스 docstring과 documents/백엔드_개발환경/03_DB_스키마.md 참고.
+# 출력: 없음 — database.py의 Base를 상속하는 테이블 정의만 담는다(main.py의
+#       Base.metadata.create_all이 이 클래스들을 보고 실제 테이블을 만든다).
+# 사용 라이브러리: sqlalchemy(Column, Integer, String, DateTime, JSON, func.now).
 from sqlalchemy import Column, DateTime, Integer, String
 from sqlalchemy.sql import func
 try:
