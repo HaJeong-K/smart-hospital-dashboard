@@ -167,10 +167,46 @@ function mergeHospitalFromAdmin(current, incoming) {
     };
 }
 
+// (작성자: 지기석) 260730 신규 작성 — "활성 알람 목록"과 "발생/해제 이력"은 지금은 같은
+// store 안에서 같이 움직이지만, 성격이 다른 별개의 데이터다(활성 알람=지금 대응해야
+// 할 것, 이력=지난 일 조회용). triggerAlarm/resolveAlarm 안에 두 배열 갱신 코드가
+// 뒤섞여 있으면 나중에 백엔드가 붙어 각각 다른 API(활성 알람=실시간 스트림, 이력=조회
+// API)로 나뉠 때 손댈 코드가 뒤섞여 찾기 어려워진다 — 그래서 "활성 알람 배열 갱신"과
+// "이력 배열 갱신"을 각각 별도의 순수 함수로 분리해, triggerAlarm/resolveAlarm은 이
+// 함수들을 조합하기만 하도록 정리했다.
+// ---- 활성 알람(alarms) 배열만 다루는 함수 ----
+// 새 알람 항목을 활성 알람 목록 맨 앞에 추가한다 — eventLog는 건드리지 않는다.
+function addAlarm(alarms, entry) {
+    return [entry, ...alarms];
+}
+
+// 해제된 알람을 활성 알람 목록에서 제거한다 — eventLog는 건드리지 않는다.
+function removeAlarm(alarms, alarmId) {
+    return alarms.filter((a) => a.id !== alarmId);
+}
+
+// ---- 이력(eventLog) 배열만 다루는 함수 ----
+// 알람이 "발생"했다는 기록을 이력 맨 앞에 남긴다 — alarms(활성 목록)는 건드리지 않는다.
+// 최대 MAX_LOG건까지만 보관하고 그 이전 기록은 잘라낸다.
+function logOccurredEvent(eventLog, entry) {
+    return [{ ...entry, action: "occurred", resolution: null }, ...eventLog].slice(0, MAX_LOG);
+}
+
+// 알람이 "해제"됐다는 기록을 이력 맨 앞에 남긴다 — alarms(활성 목록)는 건드리지 않는다.
+function logResolvedEvent(eventLog, alarm, resolution) {
+    // "발생" 이벤트는 그때의 시각을 그대로 남기지만, "해제" 이벤트는 별개의 사건이므로
+    // 반드시 지금 이 순간(해제 시각)을 새로 기록해야 한다 — alarm.time(원래 발생 시각)을
+    // 그대로 복사해 쓰면 화면(Event Timeline)에서 최신순 정렬이 어긋나 보이는 문제가
+    // 있었다 (작성자: 김하정 · 지기석, 260729 피드백 반영).
+    return [{ ...alarm, action: "resolved", resolution, time: new Date().toISOString() }, ...eventLog].slice(0, MAX_LOG);
+}
+
 // 침대가 퇴실/이동으로 공석이 됐을 때, 그 침대에 걸려 있던 진행 중인 알람(낙상/호흡이상/
 // 움직임없음)이 있다면 더 이상 특정 환자 상태를 나타내지 않으므로 "이상탐지"로 다시
 // 표시한다 — 알람 자체를 지우지는 않는다(triggerAlarm의 공석 판정과 동일한 원칙,
 // 작성자: 김하정 · 지기석, 260726 피드백 반영). 과거 이력(eventLog)의 "발생" 기록도 같은 사건이므로 함께 갱신한다.
+// (alarms/eventLog를 동시에 relabel하는 건 위 addAlarm류와 달리 "같은 사건의 두 기록을
+// 같은 규칙으로 고친다"는 하나의 관심사라 분리하지 않았다.)
 function relabelAlarmsForVacatedZone(zoneId, alarms, eventLog) {
     const relabel = (entry) =>
         entry.zoneId === zoneId && isPatientVitalAlarmType(entry.type) && entry.typeLabel !== ANOMALY_LABEL
@@ -403,8 +439,8 @@ export const useDashboardStore = create(
 
                     return {
                         hospital: h,
-                        alarms: [entry, ...s.alarms],
-                        eventLog: [{ ...entry, action: "occurred", resolution: null }, ...s.eventLog].slice(0, MAX_LOG),
+                        alarms: addAlarm(s.alarms, entry),
+                        eventLog: logOccurredEvent(s.eventLog, entry),
                         ...floorPatch,
                     };
                 });
@@ -462,16 +498,8 @@ export const useDashboardStore = create(
                     }
                     return {
                         hospital,
-                        alarms: s.alarms.filter((a) => a.id !== alarmId),
-                        // "발생(occurred)" 이벤트는 그때의 시각을 그대로 남기지만, "해제(resolved)"
-                        // 이벤트는 별개의 사건이므로 반드시 지금 이 순간(해제 시각)을 새로
-                        // 기록해야 한다 — alarm.time(원래 발생 시각)을 그대로 복사해 쓰면, 나중에
-                        // 해제한 이벤트인데도 화면(Event Timeline)에는 오래된 시각으로 찍혀
-                        // 최신순으로 정렬된 게 아닌 것처럼 보이는 문제가 있었다 (작성자: 김하정 · 지기석, 260729 피드백 반영).
-                        eventLog: [
-                            { ...alarm, action: "resolved", resolution, time: new Date().toISOString() },
-                            ...s.eventLog,
-                        ].slice(0, MAX_LOG),
+                        alarms: removeAlarm(s.alarms, alarmId),
+                        eventLog: logResolvedEvent(s.eventLog, alarm, resolution),
                     };
                 });
             },
