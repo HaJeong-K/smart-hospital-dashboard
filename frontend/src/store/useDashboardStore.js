@@ -1,5 +1,7 @@
 // (작성자: 김하정 · 지기석 공동) 260713 최초 작성, 이후 매 피드백마다 지속 확장
-// (가장 최근: 260730 관리자 앱 완전 분리에 따라 setHospital/addFloor/removeFloor/
+// (가장 최근: 260730 관리자 앱(admin/)에서 편집한 층/호실 구조를 postMessage로
+// 받아 반영하는 receiveHospitalStructureSync/mergeHospitalFromAdmin 추가 — 작성자:
+// 김하정. 이전: 260730 관리자 앱 완전 분리에 따라 setHospital/addFloor/removeFloor/
 // saveFloorRooms/addZoneToRoom 제거 — 이제 admin/src/store/useAdminStore.js가
 // 별도로 관리한다. 이전: 260729 이벤트 타임라인 정렬 버그 수정 — resolveAlarm의 time 필드)
 // 기능: 이 앱 전체의 "상태(state)"와 "그 상태를 바꾸는 방법(액션)"을 한 곳에 모아둔
@@ -82,6 +84,87 @@ function findRoom(hospital, floorId, roomId) {
 
 function findBedByZone(room, zoneId) {
     return room.beds?.find((b) => b.zoneId === zoneId) || null;
+}
+
+// (작성자: 김하정) 260730 신규 작성 — 관리자 앱(admin/)이 postMessage로 보내온
+// 병원/층/병실 "구조" 스냅샷을 이 대시보드의 hospital과 합친다. 단순히 통째로
+// 덮어쓰면 안 되는 이유: 관리자 앱은 구조(호실 번호/유형/평면도/벽/문/구역/침대
+// 배치)만 편집할 뿐, 지금 이 대시보드에서만 살아있는 "실시간 상태"(활성 알람에
+// 따른 zone.status, 방의 고위험 지정, 침대별 환자 배정)는 전혀 모른다 — 그걸
+// 그대로 덮어쓰면 관리자 앱을 열기만 해도 활성 알람이 화면에서 조용히 사라지거나
+// 배정된 환자가 지워지는 사고가 난다. 그래서 "구조" 필드는 admin 쪽 값을 따르고,
+// "상태" 필드는 기존(dashboard) 값을 그대로 유지하는 방식으로 합친다.
+function mergeHospitalFromAdmin(current, incoming) {
+    const currentFloorsById = new Map(current.floors.map((f) => [f.id, f]));
+
+    const mergedFloors = incoming.floors.map((incomingFloor) => {
+        const existingFloor = currentFloorsById.get(incomingFloor.id);
+        if (!existingFloor) {
+            // 관리자 쪽에서 새로 추가한 층 — 구조 그대로 채택(상태는 처음이라 없음).
+            return {
+                ...incomingFloor,
+                rooms: incomingFloor.rooms.map((room) => ({ ...room, status: room.status || { room: "normal" } })),
+            };
+        }
+
+        const existingRoomsById = new Map(existingFloor.rooms.map((r) => [r.id, r]));
+        const mergedRooms = incomingFloor.rooms.map((incomingRoom) => {
+            const existingRoom = existingRoomsById.get(incomingRoom.id);
+            if (!existingRoom) {
+                return { ...incomingRoom, status: incomingRoom.status || { room: "normal" } };
+            }
+
+            const existingZonesById = new Map((existingRoom.zones || []).map((z) => [z.id, z]));
+            const mergedZones = (incomingRoom.zones || []).map((incomingZone) => {
+                const existingZone = existingZonesById.get(incomingZone.id);
+                if (!existingZone) return incomingZone;
+                // zone의 위치/이름/종류는 admin 값을, 실시간 상태(활성 알람 여부/유형/
+                // 누적 오탐 횟수/센서 기기ID)는 기존 값을 유지한다.
+                return {
+                    ...incomingZone,
+                    status: existingZone.status,
+                    alarmType: existingZone.alarmType,
+                    sensorErrorCount: existingZone.sensorErrorCount,
+                    deviceId: existingZone.deviceId,
+                };
+            });
+
+            const existingBedsByZoneId = new Map((existingRoom.beds || []).map((b) => [b.zoneId, b]));
+            const mergedBeds = (incomingRoom.beds || []).map((incomingBed) => {
+                const existingBed = existingBedsByZoneId.get(incomingBed.zoneId);
+                // 침대 배치(라벨 등)는 admin 값을, 배정된 환자는 대시보드 값을 유지한다.
+                return existingBed ? { ...incomingBed, patient: existingBed.patient } : incomingBed;
+            });
+
+            return {
+                ...incomingRoom,
+                zones: mergedZones,
+                beds: mergedBeds,
+                status: existingRoom.status,
+                isHighRiskRoom: existingRoom.isHighRiskRoom ?? incomingRoom.isHighRiskRoom,
+            };
+        });
+
+        return {
+            ...incomingFloor,
+            rooms: mergedRooms,
+            sensors: mergedRooms.flatMap((r) => r.sensors || []),
+            beds: countBeds(mergedRooms),
+        };
+    });
+
+    return {
+        ...current,
+        name: incoming.name,
+        address: incoming.address,
+        phone: incoming.phone,
+        email: incoming.email,
+        manager: incoming.manager,
+        logo: incoming.logo,
+        buildings: incoming.buildings,
+        floors: mergedFloors,
+        beds: countBeds(mergedFloors.flatMap((f) => f.rooms)),
+    };
 }
 
 // 침대가 퇴실/이동으로 공석이 됐을 때, 그 침대에 걸려 있던 진행 중인 알람(낙상/호흡이상/
@@ -224,6 +307,28 @@ export const useDashboardStore = create(
                     const updated = applyRemoveZone(found.room, zoneId);
                     Object.assign(found.room, updated);
                     return { hospital };
+                });
+            },
+
+            // (작성자: 김하정) 260730 신규 작성 — 관리자 앱(admin/)에서 층/호실 구조가
+            // 바뀔 때마다 postMessage로 전송해오는 hospital 스냅샷을 반영한다
+            // (hooks/useAdminBridge.js가 SYNC_HOSPITAL 메시지를 받으면 호출).
+            // mergeHospitalFromAdmin이 "구조는 admin 값, 실시간 상태는 기존 값 유지"
+            // 원칙으로 안전하게 합쳐주지만, 관리자 쪽에서 층/호실 자체를 삭제한
+            // 경우에는 그 자리에 걸려 있던 활성 알람이 가리키는 곳이 없어지므로
+            // 함께 정리한다(그대로 두면 이미 없는 방을 가리키는 알람이 알람 패널에
+            // 남아 클릭 시 오류가 난다).
+            receiveHospitalStructureSync: (adminHospital) => {
+                set((s) => {
+                    const hospital = mergeHospitalFromAdmin(s.hospital, adminHospital);
+                    const validRoomKeys = new Set();
+                    for (const floor of hospital.floors) {
+                        for (const room of floor.rooms) {
+                            validRoomKeys.add(`${floor.id}::${room.id}`);
+                        }
+                    }
+                    const alarms = s.alarms.filter((a) => validRoomKeys.has(`${a.floorId}::${a.roomId}`));
+                    return { hospital, alarms };
                 });
             },
 
