@@ -26,7 +26,11 @@
       "Bash(cp '/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/frontend/src/components/editor/*.jsx' '/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/admin/src/components/editor/')",
       "Bash(cp '/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/frontend/src/components/hospital/*.jsx' '/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/admin/src/components/hospital/')",
       "Bash(cp '/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/frontend/src/assets' -r '/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/admin/src/../assets')",
-      "Bash(taskkill //PID 5788 //F)"
+      "Bash(taskkill //PID 5788 //F)",
+      "Bash(netstat -ano)",
+      "Bash(tail -30 /tmp/admin-dev.log 2>/dev/null || echo \"no log\")",
+      "Bash(curl -sI http://localhost:5173/)",
+      "Bash(curl -sI http://localhost:5174/)"
     ]
   }
 }

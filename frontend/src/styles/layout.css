@@ -294,6 +294,14 @@
 
 }
 
+/* "관리자" 메뉴가 <a>에서 <button>으로 바뀌면서(window.opener 문제 우회 —
+   Sidebar.jsx 참고) 브라우저 기본 버튼 스타일(글꼴/정렬)을 .sidebar-item과
+   똑같이 맞춰준다 (2026-07-30). */
+button.sidebar-item{
+    font-family:inherit;
+    text-align:left;
+}
+
 /* 업무 메뉴 4개가 담긴 첫 번째 .sidebar-menu는 flex:1로 남는 세로 공간을 전부
    차지해야 하지만, "관리자" 링크 하나만 담긴 두 번째 .sidebar-menu(.sidebar-menu--admin)
    까지 같은 flex:1을 그대로 물려받으면 둘이 남는 공간을 반씩 나눠 가져 관리자 영역이

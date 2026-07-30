@@ -1,25 +1,50 @@
 // (작성자: 지기석) 260726 메인 대시보드 안의 /admin 경로로 최초 작성,
-// 260730 완전히 별도 서버(admin 앱)로 이관
+// 260730 완전히 별도 서버(admin 앱)로 이관 — "층/호실 구조 관리" 탭 담당.
+// (작성자: 김하정) 260730 "테스트 알람" 탭의 postMessage 연동 구현 및 재설계
+// (window.opener 방식 → event.source 핸드셰이크 방식) — 대시보드와의 실시간
+// 연동 로직은 store/useDashboardStore.js의 알람 로직과 마찬가지로 김하정 담당.
 // 기능: 관리자 앱의 메인 화면 — 시스템을 처음 설치·구성하는 담당자만 쓰는 화면이다.
 //       예전에는 메인 대시보드(frontend/) 안의 /admin 경로였지만, "실제 병원에서는
 //       거의 안 쓰는 기능이니 완전히 별도 서버로 분리해달라"는 요청에 따라 이 앱
 //       자체를 별도 프로젝트(admin/, 포트 5174)로 떼어냈다.
 // 출력: 탭 2개 — "층/호실 구조 관리"(병원 기본정보/로고/층·병동 추가삭제/층별 구조
-//       편집 진입 버튼), "테스트 알람"(현재는 백엔드 미연동 안내만 표시 — 아래 참고).
+//       편집 진입 버튼), "테스트 알람"(알람 유형별 즉시 전송 버튼 + 자동 시뮬레이션 토글).
 // 사용 함수/컴포넌트/라이브러리:
-//   - react의 useState: 현재 탭.
+//   - react의 useState/useEffect/useRef: 현재 탭, 대시보드 연결 상태, 전송 상태 메시지,
+//     자동 시뮬레이션 타이머, 연결된 대시보드 창에 대한 참조.
 //   - store/useAdminStore.js: 이 앱 전용 로컬 상태(자세한 원리는 store 파일 참고).
 //   - components/hospital/*: 병원 정보·로고·층·건물 관리 컴포넌트.
-// ⚠ 백엔드 연동 담당자에게: "테스트 알람" 탭은 원래 메인 대시보드의 알람/이벤트
-//    상태를 실시간으로 건드리는 기능이었다. 지금은 이 앱과 메인 대시보드가 서로
-//    다른 origin이라 브라우저 localStorage를 공유할 수 없어서, 실제로 알람을
-//    발생시키는 버튼 자체를 만들지 않고 "백엔드 연동 후 사용 가능" 안내만 두었다 —
-//    백엔드 API가 준비되면 이 자리에 실제 트리거 버튼(POST /api/alarms/test 같은
-//    호출)을 붙이면 된다.
-import { useState } from "react";
-import { Layers3, FlaskConical, SquarePen, Construction } from "lucide-react";
+//   - data/floorsData.js의 ALARM_TYPE_LABEL: 낙상/호흡이상/움직임없음/센서오류
+//     4종 버튼을 하드코딩 없이 자동 생성.
+// ⚠ postMessage 연동 방식 (백엔드 연동 담당자에게 — 두 번째 시도, 첫 번째는 실패):
+//    처음에는 이 탭을 여는 대시보드 쪽 링크가 target="_blank"으로 열리니 이 창의
+//    window.opener가 그 대시보드를 가리킬 거라 가정하고 그걸 이용했는데, 실제
+//    브라우저(최신 Chrome/Edge 등)에서 확인해보니 rel 속성과 무관하게 교차 출처
+//    target="_blank" 탐색에는 기본적으로 window.opener가 비워지는 것으로 확인됐다
+//    (2026-07-30 피드백 — 실 브라우저 테스트로 발견). 그래서 대신, 대시보드 쪽이
+//    window.open()으로 이 창을 직접 열어 그 참조를 들고 있다가 주기적으로 "HELLO"
+//    신호를 보내는 방식으로 바꿨다(frontend/src/adminLink.js 참고) — 그 신호를
+//    받으면 event.source(신호를 보낸 창에 대한 참조)로 대시보드 창을 정확히
+//    찾아낼 수 있다. event.source는 window.opener와 달리 브라우저의 창 격리
+//    정책과 무관하게 항상 정확하다. 정식 백엔드 API가 생기면 이 postMessage
+//    코드는 실제 API 호출로 바꾸면 된다.
+import { useEffect, useRef, useState } from "react";
+import {
+    ShieldAlert,
+    HeartPulse,
+    MoonStar,
+    Radar,
+    Layers3,
+    FlaskConical,
+    PlayCircle,
+    StopCircle,
+    SquarePen,
+    TriangleAlert,
+    CheckCircle2,
+} from "lucide-react";
 
 import { useAdminStore } from "../store/useAdminStore";
+import { ALARM_TYPE_LABEL } from "../data/floorsData";
 
 import HospitalInfoCard from "../components/hospital/HospitalInfoCard";
 import LogoUploader from "../components/hospital/LogoUploader";
@@ -27,10 +52,16 @@ import FloorManager from "../components/hospital/FloorManager";
 import BuildingManager from "../components/hospital/BuildingManager";
 import SaveHospitalButton from "../components/hospital/SaveHospitalButton";
 
+const TYPE_ICON = { fall: ShieldAlert, breath: HeartPulse, inactivity: MoonStar, sensor: Radar };
+
 const TABS = [
     { key: "structure", label: "층/호실 구조 관리", icon: Layers3 },
     { key: "test-alarm", label: "테스트 알람", icon: FlaskConical },
 ];
+
+// frontend/src/adminLink.js의 ADMIN_APP_URL과 반대 방향 짝 — 이 값과 정확히
+// 일치하는 origin에서 온 메시지만 신뢰한다.
+const DASHBOARD_ORIGIN = import.meta.env.VITE_DASHBOARD_URL || "http://localhost:5173";
 
 function AdminPage({ onOpenEditor }) {
     const [tab, setTab] = useState("structure");
@@ -38,6 +69,49 @@ function AdminPage({ onOpenEditor }) {
     const hospital = useAdminStore((s) => s.hospital);
     const setHospital = useAdminStore((s) => s.setHospital);
     const floors = useAdminStore((s) => s.hospital.floors);
+
+    // 대시보드가 보낸 "HELLO" 신호를 받으면 event.source(그 대시보드 창에 대한
+    // 참조)를 여기 저장해 둔다 — 이후 테스트 알람을 이 참조로 다시 보낸다.
+    const dashboardWindowRef = useRef(null);
+    const [connected, setConnected] = useState(false);
+    const [lastHelloAt, setLastHelloAt] = useState(null);
+
+    const [sentStatus, setSentStatus] = useState(null); // { type, at } | null
+    const [autoSim, setAutoSim] = useState(false);
+
+    useEffect(() => {
+        function handleMessage(event) {
+            if (event.origin !== DASHBOARD_ORIGIN) return;
+            if (event.data?.source !== "shcd-dashboard") return;
+            if (event.data.type === "HELLO") {
+                dashboardWindowRef.current = event.source;
+                setConnected(true);
+                setLastHelloAt(Date.now());
+            }
+        }
+        window.addEventListener("message", handleMessage);
+        return () => window.removeEventListener("message", handleMessage);
+    }, []);
+
+    const sendTestAlarm = (type) => {
+        if (!dashboardWindowRef.current) return;
+        dashboardWindowRef.current.postMessage(
+            { source: "shcd-admin", type: "TRIGGER_TEST_ALARM", alarmType: type },
+            DASHBOARD_ORIGIN,
+        );
+        setSentStatus({ type, at: Date.now() });
+    };
+
+    // 자동 이벤트 시뮬레이션 — 실제 하드웨어 없이도 시스템이 살아있는 것처럼 대시보드를
+    // 계속 테스트하고 싶을 때 사용. 20초마다 무작위 유형을 대시보드로 전송한다.
+    useEffect(() => {
+        if (!autoSim || !connected) return;
+        const types = Object.keys(ALARM_TYPE_LABEL);
+        const timer = setInterval(() => {
+            sendTestAlarm(types[Math.floor(Math.random() * types.length)]);
+        }, 20000);
+        return () => clearInterval(timer);
+    }, [autoSim, connected]);
 
     return (
         <div className="page-wrap">
@@ -101,14 +175,86 @@ function AdminPage({ onOpenEditor }) {
             {tab === "test-alarm" && (
                 <div className="panel-section">
                     <h3><FlaskConical size={16} /> 테스트 알람 발생</h3>
-                    <div className="floor-empty" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "32px 24px" }}>
-                        <Construction size={30} />
-                        <strong>백엔드 연동 후 사용 가능합니다.</strong>
-                        <span style={{ textAlign: "center", maxWidth: 420 }}>
-                            이 앱은 메인 대시보드와 완전히 분리된 별도 서버라, 지금은 브라우저 저장소를
-                            공유하지 않습니다. 백엔드 API가 연결되면 이 자리에서 낙상/호흡이상/움직임없음/
-                            센서오류 알람을 실제 대시보드에 즉시 발생시킬 수 있게 됩니다.
-                        </span>
+                    <p className="settings-tab-desc">
+                        실제 센서 장비 없이도 각 알람 유형을 개별적으로 발생시켜, 대시보드의
+                        모니터링·알람·이벤트 타임라인 화면이 올바르게 동작하는지 확인할 수 있습니다.
+                        무작위로 고른 구역에 알람을 즉시 발생시킵니다.
+                    </p>
+
+                    {connected ? (
+                        <div className="badge-tag success" style={{ marginBottom: 14 }}>
+                            <CheckCircle2 size={13} /> 대시보드 탭에 연결되었습니다.
+                        </div>
+                    ) : (
+                        <>
+                            <div className="badge-tag danger" style={{ marginBottom: 8 }}>
+                                <TriangleAlert size={13} /> 아직 대시보드 탭과 연결되지 않았습니다 — 잠시
+                                기다리거나, 대시보드 화면의 "관리자" 메뉴를 다시 눌러 이 창을 새로 열어보세요.
+                            </div>
+                            <div
+                                style={{
+                                    marginBottom: 14,
+                                    padding: "10px 12px",
+                                    background: "var(--surface2)",
+                                    border: "1px solid var(--border)",
+                                    borderRadius: 10,
+                                    fontFamily: "monospace",
+                                    fontSize: 12.5,
+                                    color: "var(--text-secondary)",
+                                    lineHeight: 1.7,
+                                }}
+                            >
+                                <div>대시보드 예상 주소: {DASHBOARD_ORIGIN}</div>
+                                <div>연결 상태: {connected ? "연결됨" : "연결 대기 중"}</div>
+                                <div>마지막 신호 수신: {lastHelloAt ? new Date(lastHelloAt).toLocaleTimeString("ko-KR") : "(없음)"}</div>
+                                <div>안내: 이 창이 대시보드의 "관리자" 버튼으로 열렸다면, 대시보드가 1초
+                                    간격으로 신호를 보내고 있어야 합니다. 위 "마지막 신호 수신"이 계속
+                                    "(없음)"이면 대시보드 탭이 열려 있는지, 대시보드 개발 서버가
+                                    {" "}{DASHBOARD_ORIGIN}{" "}에서 실행 중인지 확인해주세요.</div>
+                            </div>
+                        </>
+                    )}
+
+                    <div className="chip-group">
+                        {Object.entries(ALARM_TYPE_LABEL).map(([type, label]) => {
+                            const Icon = TYPE_ICON[type] || ShieldAlert;
+                            return (
+                                <button
+                                    key={type}
+                                    className="chip"
+                                    disabled={!connected}
+                                    onClick={() => sendTestAlarm(type)}
+                                >
+                                    <Icon size={14} /> {label}
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {sentStatus && (
+                        <div className="badge-tag success" style={{ marginTop: 10 }}>
+                            <CheckCircle2 size={13} /> {ALARM_TYPE_LABEL[sentStatus.type]} 알람을 대시보드로 전송했습니다.
+                        </div>
+                    )}
+
+                    <div className="toggle-row" style={{ marginTop: 18 }}>
+                        <div>
+                            <div className="toggle-row__label">
+                                {autoSim ? <PlayCircle size={15} /> : <StopCircle size={15} />}
+                                {" "}자동 이벤트 시뮬레이션
+                            </div>
+                            <div className="toggle-row__desc">
+                                20초마다 무작위 유형의 알람을 대시보드로 전송합니다. 이 탭을 벗어나거나
+                                대시보드 탭을 닫으면 자동으로 멈춥니다.
+                            </div>
+                        </div>
+                        <button
+                            className={`switch ${autoSim ? "on" : ""}`}
+                            onClick={() => setAutoSim((v) => !v)}
+                            disabled={!connected}
+                        >
+                            <span className="switch__knob" />
+                        </button>
                     </div>
                 </div>
             )}
