@@ -1,0 +1,8 @@
+# Python (backend, dummy-sensor)
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# Editor / OS
+.DS_Store

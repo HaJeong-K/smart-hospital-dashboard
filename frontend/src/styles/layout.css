@@ -1662,6 +1662,98 @@
 }
 
 /* ==========================================================
+   STALL STATUS PANEL (백엔드 GET /stalls/status 실시간 폴링)
+========================================================== */
+
+.stall-grid{
+
+    display:grid;
+
+    grid-template-columns:repeat(2, 1fr);
+
+    gap:12px;
+
+    padding:18px;
+
+    overflow-y:auto;
+
+}
+
+.stall-card{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:6px;
+
+    padding:14px;
+
+    border:1px solid var(--border);
+
+    border-radius:14px;
+
+    background:var(--surface2);
+
+}
+
+.stall-card-head{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+}
+
+.stall-card-head strong{
+
+    color:var(--text);
+
+    font-size:14px;
+
+}
+
+.stall-card-status{
+
+    color:var(--text-secondary);
+
+    font-size:13px;
+
+}
+
+.stall-card small{
+
+    color:var(--text-secondary);
+
+    font-size:12px;
+
+}
+
+.stall-dot{
+
+    display:inline-block;
+
+    width:12px;
+
+    height:12px;
+
+    border-radius:50%;
+
+    flex-shrink:0;
+
+}
+
+.stall-dot.empty{ background:var(--text-secondary); }
+.stall-dot.occupied{ background:var(--room-normal); }
+.stall-dot.warning{ background:var(--room-warning); }
+.stall-dot.danger{ background:var(--room-danger); }
+
+.stall-card.warning{ border-left:5px solid var(--room-warning); }
+.stall-card.danger{ border-left:5px solid var(--room-danger); }
+
+/* ==========================================================
    EVENT TIMELINE
 ========================================================== */
 

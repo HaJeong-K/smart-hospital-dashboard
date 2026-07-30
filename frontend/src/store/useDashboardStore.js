@@ -88,6 +88,7 @@ export const useDashboardStore = create(
             // PatientsManager가 마운트/갱신 시 이 값을 읽어 모달을 연 뒤 즉시 비운다.
             pendingPatientDetail: null,
             connectionStatus: "connected",
+            stallStatus: [], // 백엔드 GET /stalls/status 폴링 결과 (실제/더미 mmWave 센서 화장실 칸 상태)
             alarms: [], // 활성(미해제) 알람
             eventLog: [], // 발생/해제 이력 (알람 관리 화면용)
             users: buildInitialUsers(), // 사용자 및 권한 관리 (mock)
@@ -121,6 +122,9 @@ export const useDashboardStore = create(
             clearPendingPatientDetail: () => set({ pendingPatientDetail: null }),
             toggleConnection: () =>
                 set((s) => ({ connectionStatus: s.connectionStatus === "connected" ? "disconnected" : "connected" })),
+
+            // useStallStatusPolling 훅이 1초마다 GET /stalls/status 결과를 그대로 반영한다.
+            setStallStatus: (stalls) => set({ stallStatus: stalls }),
 
             // FloorEditor에서 "저장"을 누르면 편집 중이던 rooms/배경을 스토어에 커밋한다.
             // 이게 없으면 층 편집기에서 그린 병실이 대시보드/병실목록에 절대 반영되지 않는다 (기존 버그).

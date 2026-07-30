@@ -14,6 +14,7 @@ import MonitoringKpiPanel from "../components/dashboard/MonitoringKpiPanel";
 import TopToolbar from "../components/dashboard/TopToolbar";
 import SystemStatus from "../components/dashboard/SystemStatus";
 import RoomFilter from "../components/dashboard/RoomFilter";
+import StallStatusPanel from "../components/dashboard/StallStatusPanel";
 
 // "Monitoring" 화면 — 병원 전체 실시간 관제(핵심 기능 정리 기준).
 // 예전에는 사이드바의 "대시보드"와 "모니터링"이 둘 다 이 화면을 가리켜 사실상 중복이었고,
@@ -110,6 +111,8 @@ function Dashboard() {
                     <PatientPanel floorId={floor.id} room={selectedRoom} />
 
                     <AlarmPanel />
+
+                    <StallStatusPanel />
 
                     <EventTimeline />
                 </div>
