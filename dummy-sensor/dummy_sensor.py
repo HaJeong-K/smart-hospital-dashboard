@@ -17,19 +17,27 @@ import time
 import requests
 
 API_URL = "http://localhost:8000"
-TICK_SECONDS = 1
+TICK_SECONDS = 3  # 시연 시 알람이 너무 빨리 몰아쳐서 보기 어렵다는 피드백으로 기존(1초)의 3배로 늘림
 STRUCTURE_REFRESH_SECONDS = 10
 EVENT_PROBABILITY = 0.3  # 매 tick마다 이벤트가 발생할 확률
 
 ALARM_TYPES = ["fall", "breath", "inactivity", "sensor"]
 
-# 백엔드에 아직 저장된 구조가 없을 때 쓰는 최소 기본값 (1~3층 각각 병실/화장실/
-# 공용구역 하나씩) — admin/src/config/hospital.config.js 의 층 구성과 동일한
-# floor id(1F/2F/3F)를 쓴다.
+# 백엔드에 아직 저장된 구조가 없을 때 쓰는 최소 기본값. admin이 한 번도 저장하지
+# 않은 상태에서는 프론트엔드(frontend/src/data/floorsData.js의 buildSeedRooms)가
+# 만드는 시드 데이터가 곧 "실제로 화면에 있는 방/구역"이므로, room_id/zone_id가
+# 그 시드 데이터와 정확히 일치해야 triggerAlarm이 방을 찾아 알람을 띄울 수 있다
+# (예전엔 임의의 "{floor_id}-room-{kind}" 형식을 썼는데, 시드 데이터의 실제 id
+# (예: "101", "201__bed1")와 달라 대시보드가 매번 조용히 무시하는 문제가 있었다).
 FALLBACK_ZONES = [
-    {"floor_id": floor_id, "room_id": f"{floor_id}-room-{kind}", "zone_id": f"{floor_id}-zone-{kind}"}
-    for floor_id in ("1F", "2F", "3F")
-    for kind in ("patient", "toilet", "common")
+    {"floor_id": "1F", "room_id": "101", "zone_id": "101__area"},
+    {"floor_id": "1F", "room_id": "toilet-1f", "zone_id": "toilet-1f__area"},
+    {"floor_id": "1F", "room_id": "corridor-1f", "zone_id": "corridor-1f__area"},
+    {"floor_id": "2F", "room_id": "201", "zone_id": "201__bed1"},
+    {"floor_id": "2F", "room_id": "201", "zone_id": "201__toilet1"},
+    {"floor_id": "2F", "room_id": "toilet-2f", "zone_id": "toilet-2f__area"},
+    {"floor_id": "3F", "room_id": "301", "zone_id": "301__bed1"},
+    {"floor_id": "3F", "room_id": "toilet-3f", "zone_id": "toilet-3f__area"},
 ]
 
 

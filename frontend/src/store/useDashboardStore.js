@@ -86,6 +86,29 @@ function findBedByZone(room, zoneId) {
     return room.beds?.find((b) => b.zoneId === zoneId) || null;
 }
 
+// (작성자: 김하정) 260730 신규 작성 — 구조 동기화(receiveHospitalStructureSync)는
+// admin 앱의 postMessage(같은 프론트 코드가 만든 값이라 항상 온전함)뿐 아니라, 이제
+// 백엔드 폴링(hooks/useHospitalStructurePolling.js)을 통해서도 호출된다. 백엔드
+// 응답은 수동 테스트 PUT 등으로 형식이 깨진 채 들어올 수 있고, 여기서 걸러내지
+// 않으면 mergeHospitalFromAdmin이 그 값을 그대로 hospital.floors에 반영해버려
+// (예: floors가 빈 배열이면 층 선택 UI가 통째로 사라지고, room.polygon이 배열이
+// 아니면 평면도가 깨져 그려진다) 그 상태가 persist에 의해 localStorage에 그대로
+// 굳어버린다(실제로 2026-07-30에 겪은 사고). 그래서 반영 전에 최소 형태를 검증한다.
+function isValidPolygon(polygon) {
+    return (
+        Array.isArray(polygon) &&
+        polygon.length >= 3 &&
+        polygon.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))
+    );
+}
+
+function isValidHospitalStructure(hospital) {
+    if (!hospital || !Array.isArray(hospital.floors) || hospital.floors.length === 0) return false;
+    return hospital.floors.every(
+        (floor) => Array.isArray(floor.rooms) && floor.rooms.every((room) => isValidPolygon(room.polygon)),
+    );
+}
+
 // (작성자: 김하정) 260730 신규 작성 — 관리자 앱(admin/)이 postMessage로 보내온
 // 병원/층/병실 "구조" 스냅샷을 이 대시보드의 hospital과 합친다. 단순히 통째로
 // 덮어쓰면 안 되는 이유: 관리자 앱은 구조(호실 번호/유형/평면도/벽/문/구역/침대
@@ -355,6 +378,10 @@ export const useDashboardStore = create(
             // 함께 정리한다(그대로 두면 이미 없는 방을 가리키는 알람이 알람 패널에
             // 남아 클릭 시 오류가 난다).
             receiveHospitalStructureSync: (adminHospital) => {
+                if (!isValidHospitalStructure(adminHospital)) {
+                    console.warn("[receiveHospitalStructureSync] 불완전한 구조 데이터를 무시했습니다:", adminHospital);
+                    return;
+                }
                 set((s) => {
                     const hospital = mergeHospitalFromAdmin(s.hospital, adminHospital);
                     const validRoomKeys = new Set();
@@ -599,9 +626,18 @@ export const useDashboardStore = create(
         }),
         {
             name: "shcd-dashboard-v2",
-            version: 5,
+            version: 6,
             // 브라우저에 이미 저장된 옛 데이터를 지금 규칙에 맞게 정리한다.
             migrate: (persisted) => {
+                // 260730: 검증 없이 백엔드 구조 동기화를 반영하던 구간에서 불완전한 구조가
+                // 한 번 저장되면(층이 비거나 방 polygon이 깨짐) 새로고침해도 계속 깨진 채로
+                // 남아있던 사고가 있었다 — floors/roomPolygon이 유효하지 않으면 초기 시드로
+                // 되돌려 자동 복구한다(활성 알람/이력 등 나머지 데이터는 그대로 유지).
+                if (persisted?.hospital && !isValidHospitalStructure(persisted.hospital)) {
+                    console.warn("[migrate] 저장된 병원 구조가 손상되어 초기 데이터로 복구합니다.");
+                    persisted.hospital = buildInitialHospital();
+                }
+
                 const floors = persisted?.hospital?.floors;
                 const emptyBedZoneIds = new Set();
 

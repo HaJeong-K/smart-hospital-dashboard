@@ -5,6 +5,11 @@
 //       receiveHospitalStructureSync 액션(store/useDashboardStore.js)에 그대로
 //       넘긴다 — 구조/실시간 상태 병합 로직은 그 액션이 이미 처리하므로 여기서는
 //       손대지 않는다.
+// ⚠ 백엔드에 불완전한 데이터(예: 테스트용으로 수동 PUT한 값)가 들어와도, 그
+//    반영 여부 판단은 여기서 하지 않는다 — store/useDashboardStore.js의
+//    receiveHospitalStructureSync(isValidHospitalStructure)가 진입점에서 이미
+//    구조를 검증해 불완전하면 조용히 무시하므로, 검증 로직을 이 훅에도 중복으로
+//    두면 두 곳의 기준이 어긋날 위험만 생긴다(실제로 겪은 사고 — 2026-07-30).
 import { useEffect } from "react";
 
 import { useDashboardStore } from "../store/useDashboardStore";
@@ -20,9 +25,8 @@ export default function useHospitalStructurePolling(intervalMs = 3000) {
                 const res = await fetch(`${API_URL}/hospital`);
                 if (res.status === 204 || !res.ok) return; // 아직 관리자가 저장한 구조 없음
                 const data = await res.json();
-                if (!cancelled && data && Object.keys(data).length > 0) {
-                    useDashboardStore.getState().receiveHospitalStructureSync(data);
-                }
+                if (cancelled || !data || Object.keys(data).length === 0) return;
+                useDashboardStore.getState().receiveHospitalStructureSync(data);
             } catch {
                 // 백엔드 미기동 등 — 조용히 건너뛰고 다음 폴링에서 재시도
             }
