@@ -85,8 +85,11 @@ function FloorEditor({ floorId, onExit }) {
         [rooms],
     );
 
+    // 병실 개수가 아니라 실제 배치된 병상 수를 세야 한다 — 예전에는 type이
+    // "patient"인 방의 개수를 세고 있어, 한 병실에 침대가 여러 개(또는 0개)일 때
+    // 헤더에 표시되는 병상 수가 실제와 어긋났다(260730 2차 검토, 지기석).
     const bedCount = useMemo(
-        () => rooms.filter((room) => room.type === "patient" || !room.type).length,
+        () => rooms.reduce((sum, room) => sum + (room.beds?.length || 0), 0),
         [rooms],
     );
 

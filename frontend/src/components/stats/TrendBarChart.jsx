@@ -16,6 +16,9 @@ function TrendBarChart({ data, unit = "", color = "var(--primary)" }) {
     return (
         <div className="trend-chart">
             {data.map((d, index) => {
+                // (작성자: 지기석, 2차 검토 260730) 값이 0이어도 막대를 최소 3% 높이로 그린다 —
+                // 0%면 막대 칸 자체가 안 보여서 "그 구간에 데이터가 없다"와 "그 칸이 원래 없다"를
+                // 구분할 수 없기 때문에, 라벨/칸이 항상 눈에 보이도록 최소 높이를 강제한다.
                 const pct = Math.max(3, Math.round((d.value / max) * 100));
                 return (
                     <div className="trend-chart__col" key={index}>

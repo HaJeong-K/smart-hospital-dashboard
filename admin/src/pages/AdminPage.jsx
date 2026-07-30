@@ -63,7 +63,7 @@ const TABS = [
 // 일치하는 origin에서 온 메시지만 신뢰한다.
 const DASHBOARD_ORIGIN = import.meta.env.VITE_DASHBOARD_URL || "http://localhost:5173";
 
-function AdminPage({ onOpenEditor }) {
+function AdminPage({ onOpenEditor, onOpenTester }) {
     const [tab, setTab] = useState("structure");
 
     const hospital = useAdminStore((s) => s.hospital);
@@ -166,6 +166,20 @@ function AdminPage({ onOpenEditor }) {
                                 </div>
                             ))}
                         </div>
+                    </div>
+
+                    {/* 실제 backend API로 알람 유형별 테스트 이벤트를 전송하는 별도 페이지 진입
+                        버튼 — 위 "테스트 알람" 탭(postMessage 방식)과는 별개의 새 도구다
+                        (작성자: 지기석, 260730 2차 검토, backend 연동 이후 추가). */}
+                    <div className="panel-section">
+                        <h3><FlaskConical size={16} /> 알람 테스트 툴 (backend 연동)</h3>
+                        <p className="settings-tab-desc">
+                            실제 저장된 층/방/구역을 대상으로 backend(POST /events/ingest)에 알람
+                            이벤트를 직접 전송해 테스트할 수 있는 별도 페이지입니다.
+                        </p>
+                        <button className="toolbar-btn primary" onClick={onOpenTester}>
+                            <FlaskConical size={16} /> 테스트 툴 열기
+                        </button>
                     </div>
 
                     <SaveHospitalButton hospital={hospital} />
