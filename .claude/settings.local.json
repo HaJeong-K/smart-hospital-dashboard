@@ -90,7 +90,17 @@
       "Bash(curl -s \"http://127.0.0.1:8000/events/max-id\")",
       "Bash(curl -s \"http://127.0.0.1:8000/events?since_id=15\")",
       "Bash(curl -s \"http://127.0.0.1:8000/events?since_id=16\")",
-      "Bash(curl -s \"http://127.0.0.1:8000/events?since_id=17\")"
+      "Bash(curl -s \"http://127.0.0.1:8000/events?since_id=17\")",
+      "Bash(curl -s -o /dev/null -w \"backend health: %{http_code}\\\\n\" http://localhost:8000/health)",
+      "Bash(curl -s http://localhost:8000/health -w \"\\\\nstatus:%{http_code}\\\\n\")",
+      "Bash(curl -s http://localhost:8000/hospital -o /dev/null -w \"hospital: %{http_code}\\\\n\")",
+      "Bash(curl -s http://localhost:5173 -o /dev/null -w \"frontend: %{http_code}\\\\n\")",
+      "Bash(curl -s http://localhost:5174 -o /dev/null -w \"admin: %{http_code}\\\\n\")",
+      "Bash(rm \"/c/Users/infok/OneDrive/바탕 화면/smart-hospital-dashboard/documents/프론트엔드_개발환경/[프론트엔드]개발_최종보고서.md\" && echo deleted)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8000/health)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5174)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:8000/health)",
+      "Bash(break)"
     ]
   }
 }
