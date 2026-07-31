@@ -1,6 +1,10 @@
 // (작성자: 김하정) 260713 최초 작성, 지속 확장
-// 기능: store/useDashboardStore.js의 알람 발생/해제(triggerRandomAlarm 등) 동작이
-//       올바른지 검증하는 자동화 테스트 — "센서 없음" 방 제외 규칙 등도 함께 검증한다.
+// (작성자: 김하정, 260731 반영) triggerRandomAlarm이 제거되며(관리자 앱의 테스트
+// 알람이 이제 backend로 직접 전송되므로 더 이상 필요 없어짐) 관련 테스트도 함께
+// 정리 — "센서 없음" 방 제외 규칙은 triggerRandomAlarm 전용 로직이라 그 테스트도
+// 함께 제거했고, ackAlarm 테스트는 triggerAlarm 직접 호출로 바꿨다.
+// 기능: store/useDashboardStore.js의 알람 발생/해제 동작이 올바른지 검증하는
+//       자동화 테스트.
 // 출력: 테스트 통과/실패 결과 — `npx vitest run`으로 실행.
 // 사용 라이브러리: vitest(describe/it/expect/beforeEach).
 import { describe, it, expect, beforeEach } from "vitest";
@@ -13,9 +17,9 @@ beforeEach(() => {
     useDashboardStore.getState().resetDemoData();
 });
 
-describe("triggerRandomAlarm", () => {
+describe("triggerAlarm", () => {
     it("활성 알람과 이벤트 로그를 하나씩 추가한다", () => {
-        useDashboardStore.getState().triggerRandomAlarm("fall");
+        useDashboardStore.getState().triggerAlarm("3F", "301", "301__bed1", "fall");
 
         const state = useDashboardStore.getState();
         expect(state.alarms.length).toBe(1);
@@ -24,9 +28,7 @@ describe("triggerRandomAlarm", () => {
         expect(state.eventLog[0].type).toBe("fall");
         expect(state.alarms[0].acked).toBe(false);
     });
-});
 
-describe("triggerAlarm", () => {
     it("낙상 알람 발생 시 해당 병상 환자의 누적 낙상 횟수가 1 증가한다", () => {
         const before = useDashboardStore
             .getState()
@@ -54,6 +56,26 @@ describe("triggerAlarm", () => {
         expect(room.status.room).toBe("danger");
     });
 
+    it("이미 처리 중(미해제)인 구역에 같은 zoneId로 다시 발생시켜도 알람이 중복 생성되지 않는다", () => {
+        useDashboardStore.getState().triggerAlarm("3F", "301", "301__bed1", "fall");
+        useDashboardStore.getState().triggerAlarm("3F", "301", "301__bed1", "inactivity");
+
+        const state = useDashboardStore.getState();
+        expect(state.alarms.length).toBe(1);
+        expect(state.eventLog.length).toBe(1);
+    });
+
+    it("해제된 뒤에는 같은 구역에서 다시 알람이 발생할 수 있다", () => {
+        useDashboardStore.getState().triggerAlarm("3F", "301", "301__bed1", "fall");
+        const alarmId = useDashboardStore.getState().alarms[0].id;
+        useDashboardStore.getState().resolveAlarm(alarmId, "confirmed");
+
+        useDashboardStore.getState().triggerAlarm("3F", "301", "301__bed1", "fall");
+
+        const state = useDashboardStore.getState();
+        expect(state.alarms.length).toBe(1);
+    });
+
     it("'센서 없음'으로 수동 지정된 방은 알람이 발생해도 대표 상태가 유지된다", () => {
         useDashboardStore.setState((s) => {
             const hospital = structuredClone(s.hospital);
@@ -75,7 +97,7 @@ describe("triggerAlarm", () => {
 
 describe("ackAlarm", () => {
     it("확인 처리해도 활성 알람 목록에서는 사라지지 않고 acked만 true가 된다", () => {
-        useDashboardStore.getState().triggerRandomAlarm("fall");
+        useDashboardStore.getState().triggerAlarm("3F", "301", "301__bed1", "fall");
         const alarmId = useDashboardStore.getState().alarms[0].id;
 
         useDashboardStore.getState().ackAlarm(alarmId);
@@ -170,39 +192,6 @@ describe("removeZoneFromRoom", () => {
             .rooms.find((r) => r.id === "301");
 
         expect(room.zones.length).toBe(before);
-    });
-});
-
-describe("triggerRandomAlarm - 센서 없음(unmonitored) 방 제외", () => {
-    it("모든 방이 unmonitored면 알람 후보가 없어 아무 알람도 발생하지 않는다", () => {
-        useDashboardStore.setState((s) => ({
-            hospital: {
-                ...s.hospital,
-                floors: [
-                    {
-                        id: "TEST",
-                        name: "TEST",
-                        rooms: [
-                            {
-                                id: "t1",
-                                roomNo: "t1",
-                                type: "other",
-                                beds: [],
-                                sensors: [],
-                                zones: [{ id: "t1__area", kind: "area", status: "normal", alarmType: null }],
-                                status: { room: "unmonitored" },
-                            },
-                        ],
-                    },
-                ],
-            },
-        }));
-
-        useDashboardStore.getState().triggerRandomAlarm("fall");
-
-        const state = useDashboardStore.getState();
-        expect(state.alarms.length).toBe(0);
-        expect(state.eventLog.length).toBe(0);
     });
 });
 

@@ -98,3 +98,29 @@ export function findSizeMatchGuide(polygon, targetPolygons, axis, movingCoord) {
 
     return { x: null, y: null };
 }
+
+// (지기석, 260730 재검토) 변(edge) 중점 핸들로 크기를 조정할 때, 반대쪽(고정된) 변을
+// 넘어가면 폴리곤이 "나비넥타이" 모양으로 꼬인다(자기교차) — PolygonLayer/StructureLayer의
+// updateEdge에 이 가드가 없어서 실제로 재현되던 버그였다. 최소 간격(MIN_EDGE_GAP)을 두고
+// 그 변을 넘지 못하게 막는다.
+export const MIN_EDGE_GAP = 0.02; // 정규화 좌표(0~1) 기준 최소 간격 — 캔버스 1000x700에서 약 14~20px
+
+// polygon에서 지금 움직이는 변(i1, i2)의 "반대쪽" 꼭짓점들의 axisIdx(0=x, 1=y) 평균 좌표.
+// 사각형이 아닌(꼭짓점을 개별적으로 옮겨 삐뚤어진) 방도 있을 수 있어 평균으로 근사한다.
+export function oppositeEdgeCoord(polygon, i1, i2, axisIdx) {
+    const restIndices = polygon.map((_, idx) => idx).filter((idx) => idx !== i1 && idx !== i2);
+    if (restIndices.length === 0) return null;
+    const sum = restIndices.reduce((acc, idx) => acc + polygon[idx][axisIdx], 0);
+    return sum / restIndices.length;
+}
+
+// 움직이는 변의 새 좌표를 [0,1] 범위로 자르고, opposite(반대쪽 변 좌표)를 최소 간격(gap)
+// 이상 넘지 못하게 막는다. wasBelow는 드래그 시작 시점에 움직이는 변이 opposite보다
+// 작은 쪽(왼쪽/위쪽)에 있었는지 — 그 방향으로만 못 넘어가게 막아 반대쪽으로 크기 조정이
+// 자유롭게(오히려 이 가드 없이도 원래 잘 되던 방향은) 계속 되도록 한다.
+export function clampEdgeCoord(nextValue, opposite, wasBelow, gap = MIN_EDGE_GAP) {
+    let value = Math.max(0, Math.min(1, nextValue));
+    if (opposite === null) return value;
+    value = wasBelow ? Math.min(value, opposite - gap) : Math.max(value, opposite + gap);
+    return Math.max(0, Math.min(1, value));
+}

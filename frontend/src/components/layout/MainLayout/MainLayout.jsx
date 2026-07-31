@@ -4,6 +4,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import Header from "../Header/Header";
 import Sidebar from "../Sidebar/Sidebar";
 import NotificationToast from "../../common/NotificationToast";
+import ConnectionBanner from "../../common/ConnectionBanner";
 
 // (작성자: 김하정) 260713 최초 작성, 260717 알림 위치 이관
 // 기능: 모든 페이지를 감싸는 공통 뼈대 — 상단 헤더 + 좌측 사이드바 + 실제 페이지 내용
@@ -22,6 +23,8 @@ function MainLayout() {
 
     return (
         <div className="app">
+
+            <ConnectionBanner />
 
             <Header collapsed={collapsed} setCollapsed={setCollapsed} />
 

@@ -1,16 +1,21 @@
-// (작성자: 지기석) 260713
+// (작성자: 지기석) 260713 최초 작성
+// (지기석, 260730 재검토) URL.createObjectURL(file)로 만든 blob: URL은 이 탭
+// 세션에서만 유효해 새로고침/다른 origin(대시보드)에서 열리지 않는 문제가 있었다 —
+// 실제로 백엔드(POST /upload/image)에 업로드하고 그 응답 URL을 저장하도록 바꿨다.
 // 기능: 관리자 페이지에서 병원 로고 이미지를 업로드(클릭 또는 드래그앤드롭)/삭제하는 카드.
-// 출력: 로고가 있으면 미리보기+삭제 버튼, 없으면 업로드 안내 박스.
-// 사용: react의 useRef(숨겨진 파일 입력창을 클릭으로 열기 위함), 브라우저 내장
-//       URL.createObjectURL(선택한 파일을 미리보기용 임시 URL로 변환 — 실제 서버
-//       업로드는 하지 않고 브라우저 메모리에서만 미리보기).
-import { useRef } from "react";
+// 출력: 로고가 있으면 미리보기+삭제 버튼, 없으면 업로드 안내 박스(업로드 중에는 로딩 표시).
+// 사용: react의 useRef(숨겨진 파일 입력창을 클릭으로 열기 위함)/useState(업로드 중 상태),
+//       utils/uploadImage.js의 uploadImageToBackend.
+import { useRef, useState } from "react";
 
 import {
     ImagePlus,
     Trash2,
     Upload,
+    Loader2,
 } from "lucide-react";
+
+import { uploadImageToBackend } from "../../utils/uploadImage";
 
 function LogoUploader({
 
@@ -21,20 +26,35 @@ function LogoUploader({
 }) {
 
     const inputRef = useRef(null);
+    const [uploading, setUploading] = useState(false);
 
-    const uploadLogo = (file) => {
+    const uploadLogo = async (file) => {
 
         if (!file) return;
 
-        const url = URL.createObjectURL(file);
+        setUploading(true);
 
-        setHospital(prev => ({
+        try {
 
-            ...prev,
+            const url = await uploadImageToBackend(file);
 
-            logo: url,
+            setHospital(prev => ({
 
-        }));
+                ...prev,
+
+                logo: url,
+
+            }));
+
+        } catch (err) {
+
+            alert(`로고 업로드에 실패했습니다: ${err.message}`);
+
+        } finally {
+
+            setUploading(false);
+
+        }
 
     };
 
@@ -133,17 +153,17 @@ function LogoUploader({
 
                         onClick={()=>
 
-                            inputRef.current.click()
+                            !uploading && inputRef.current.click()
 
                         }
 
                     >
 
-                        <Upload size={46} />
+                        {uploading ? <Loader2 size={46} className="spin" /> : <Upload size={46} />}
 
                         <h3>
 
-                            로고 업로드
+                            {uploading ? "업로드 중..." : "로고 업로드"}
 
                         </h3>
 

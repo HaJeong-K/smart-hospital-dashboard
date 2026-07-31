@@ -32,13 +32,17 @@ function FloorImage({ floor, showGrid = true }) {
     }
 
     return (
+        // (지기석, 260730 재검토) preserveAspectRatio="none"은 캔버스 비율(10:7)에
+        // 안 맞는 실제 도면 스캔본을 강제로 늘려서, 알람 위치를 찾는 기준이 되는
+        // 평면도 자체가 실제와 어긋나 보이게 만들었다 — admin/EditorCanvas.jsx와
+        // 동일하게 "xMidYMid meet"으로 바꿔 원본 비율을 유지한다.
         <image
             href={src}
             x="0"
             y="0"
             width={CANVAS_W}
             height={CANVAS_H}
-            preserveAspectRatio="none"
+            preserveAspectRatio="xMidYMid meet"
             onError={() => setError(true)}
         />
     );

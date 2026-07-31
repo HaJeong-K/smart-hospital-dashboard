@@ -1,18 +1,16 @@
 // (작성자: 김하정) 260713 최초 작성, 260726 관리자 메뉴 분리 추가,
 // 260730 관리자 메뉴를 완전 별도 앱을 여는 버튼으로 변경(window.opener 방식 폐기)
+// (작성자: 김하정, 260731 반영) 관리자 앱의 "테스트 알람"이 postMessage 대신 실제
+// backend로 직접 전송하는 방식으로 통합되며, adminLink.js의 event.source 핸드셰이크
+// 코드가 필요 없어져 제거됨 — 지금은 openAdminApp()이 그냥 이름 있는 새 탭을 여는
+// 역할만 한다(자세한 내용은 adminLink.js 참고). 버튼으로 유지하는 이유는 그대로다:
+// window.open(url, "이름")으로 열면 재클릭 시 같은 탭이 재사용되는데, 일반 <a
+// target="_blank">보다 이 동작을 명시적으로 보장하기 위함이다.
 // 기능: 화면 왼쪽 사이드바 메뉴 목록 — 어떤 메뉴가 어떤 경로(URL)로 이동하는지 정의한다.
 // 출력: 업무 메뉴 4개(모니터링/호실별 관리/로그 분석/설정) + 구분선 아래 "관리자" 버튼 1개.
 // 사용: react-router-dom의 NavLink(내부 라우트 이동, 현재 경로와 일치하면 자동으로
 //       "active" 클래스 부여) — "관리자"는 이 앱의 라우트가 아니라 완전히 별도로
 //       배포된 admin 앱을 여는 버튼이라 NavLink를 쓰지 않는다.
-// ⚠ "관리자"를 일반 <a target="_blank"> 링크 대신 버튼으로 만들고 adminLink.js의
-//    openAdminApp()을 호출하는 이유: 처음에는 <a target="_blank">로 열면 그 탭의
-//    window.opener가 이 대시보드를 가리킬 거라고 가정했지만, 실제 브라우저(최신
-//    Chrome/Edge 등)에서 확인해보니 rel 속성과 무관하게 교차 출처(cross-origin)
-//    target="_blank" 탐색에는 기본적으로 window.opener가 비워진다(2026-07-30 피드백
-//    — 실제 브라우저 테스트로 발견, document.referrer는 남지만 window.opener는 null).
-//    그래서 대신 window.open()으로 직접 열어 창 참조를 들고 있다가 event.source
-//    핸드셰이크로 연결하는 방식으로 바꿨다 — 자세한 원리는 adminLink.js 참고.
 import { NavLink } from "react-router-dom";
 
 import {

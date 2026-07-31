@@ -16,6 +16,30 @@
 }
 
 /* ===========================
+   CONNECTION BANNER
+=========================== */
+
+.connection-banner{
+
+    width:100%;
+    flex-shrink:0;
+
+    display:flex;
+    align-items:center;
+    gap:8px;
+
+    padding:8px 28px;
+
+    background:var(--danger);
+    color:#fff;
+
+    font-size:13px;
+    font-weight:600;
+
+    z-index:20;
+}
+
+/* ===========================
    HEADER
 =========================== */
 
@@ -4285,6 +4309,13 @@ button,
     font-size:14.5px;
     color:var(--text-secondary);
     margin-top:4px;
+}
+
+/* (작성자: 김하정, 260731 반영) 설정 > 일반 > 연동의 "지금 재확인" 버튼이 진행
+   중임을 알리는 문구 — 일반 설명 문구와 구분되도록 강조색을 준다. */
+.recheck-progress{
+    color:var(--primary);
+    font-weight:600;
 }
 
 .switch{
